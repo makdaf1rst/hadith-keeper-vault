@@ -41,3 +41,12 @@ _backups/
 Icon?
 # screen-recording references, kept local
 *.MP4
+
+# TTS audio output
+scripts/tts/out/
+scripts/tts/out/full/
+
+# Generated daily Shorts
+scripts/shorts/out/
+scripts/shorts/outbox/
+scripts/shorts/state.json
