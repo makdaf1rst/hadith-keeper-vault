@@ -1,6 +1,12 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 
-import { containsArabic, normalizeArabic, normalizeEnglish } from "@/lib/normalize";
+import {
+  containsArabic,
+  containsBengali,
+  normalizeArabic,
+  normalizeBangla,
+  normalizeEnglish,
+} from "@/lib/normalize";
 import { getBengaliBookIntro } from "@/lib/bengali-book-intros";
 
 export type Intro = {
@@ -867,6 +873,7 @@ export type HeadingHit = {
   chapterNumber?: number | null;
   title_ar: string | null;
   title_en: string | null;
+  title_bn?: string | null;
 };
 
 function titleMatches(title: string | null, term: string): boolean {
@@ -885,7 +892,11 @@ async function pagefindSearchHeadings(query: string): Promise<HeadingHit[]> {
   const pagefind = await loadPagefind();
   if (!pagefind) return legacySearchHeadings(query);
 
-  const normalized = containsArabic(raw) ? normalizeArabic(raw) : normalizeEnglish(raw);
+  const normalized = containsBengali(raw)
+    ? normalizeBangla(raw)
+    : containsArabic(raw)
+      ? normalizeArabic(raw)
+      : normalizeEnglish(raw);
   const term = normalized || raw;
 
   const { results } = await pagefind.search(term, {
@@ -912,6 +923,7 @@ async function pagefindSearchHeadings(query: string): Promise<HeadingHit[]> {
         : {}),
       title_ar: meta["title_ar"] ?? null,
       title_en: meta["title_en"] ?? null,
+      title_bn: meta["title_bn"] ?? null,
     });
     if (counts.book >= 20 && counts.collection >= 20 && counts.chapter >= 20) break;
   }

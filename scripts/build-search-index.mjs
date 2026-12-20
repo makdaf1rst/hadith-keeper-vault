@@ -220,10 +220,43 @@ for (const h of hadiths) {
   }
 }
 
-function headingContent(titleAr, titleEn) {
+// Keep in sync with normalizeBangla in src/lib/normalize.ts.
+function normalizeBangla(input) {
+  return input.normalize("NFC").replace(/[\u200c\u200d]/g, "");
+}
+
+// Bengali titles: book titles live in a TS map (parsed, this script runs on plain node),
+// collection and chapter titles in bengali/book-N/chapters.json.
+const bookTitlesBn = new Map();
+const bnTitleSource = await readFile(
+  path.join(repoRoot, "src", "lib", "bengali-book-titles.ts"),
+  "utf8",
+);
+for (const m of bnTitleSource.matchAll(/^\s*(\d+):\s*"([^"]+)"/gm)) {
+  bookTitlesBn.set(Number(m[1]), m[2]);
+}
+
+async function loadBengaliTitles(bookNumber) {
+  const titles = new Map();
+  try {
+    const file = await readJson(
+      path.join(contentDir, "bengali", `book-${bookNumber}`, "chapters.json"),
+    );
+    for (const entry of [...file.collections, ...file.chapters]) {
+      if (entry.title_bn) titles.set(entry.id, entry.title_bn);
+    }
+  } catch {
+    // no Bengali structure file for this book
+  }
+  return titles;
+}
+
+function headingContent(titleAr, titleEn, titleBn) {
   return [
     titleAr,
     titleEn,
+    titleBn,
+    titleBn ? normalizeBangla(titleBn) : "",
     titleAr ? normalizeArabic(titleAr) : "",
     titleEn ? normalizeEnglish(titleEn) : "",
   ]
@@ -231,7 +264,7 @@ function headingContent(titleAr, titleEn) {
     .join("\n");
 }
 
-function headingMeta(kind, entry, book, extra = {}) {
+function headingMeta(kind, entry, book, titleBn, extra = {}) {
   return {
     title: entry.title_en ?? entry.title_ar ?? kind,
     kind,
@@ -239,15 +272,18 @@ function headingMeta(kind, entry, book, extra = {}) {
     ...(book ? { book_number: String(book.book_number) } : {}),
     ...(entry.title_ar ? { title_ar: entry.title_ar } : {}),
     ...(entry.title_en ? { title_en: entry.title_en } : {}),
+    ...(titleBn ? { title_bn: titleBn } : {}),
     ...extra,
   };
 }
 
 for (const book of books) {
+  const bnTitles = await loadBengaliTitles(book.book_number);
+  const bookTitleBn = bookTitlesBn.get(book.book_number);
   await queue({
     url: `/book/${book.book_number}`,
-    content: headingContent(book.title_ar, book.title_en),
-    meta: headingMeta("book", book, book),
+    content: headingContent(book.title_ar, book.title_en, bookTitleBn),
+    meta: headingMeta("book", book, book, bookTitleBn),
     filters: { kind: ["heading", "book"], book: [String(book.book_number), book.id] },
     language: "en",
   });
@@ -262,8 +298,8 @@ for (const book of books) {
   for (const c of file.collections) {
     await queue({
       url: `/book/${book.book_number}#collection-${c.id}`,
-      content: headingContent(c.title_ar, c.title_en),
-      meta: headingMeta("collection", c, book),
+      content: headingContent(c.title_ar, c.title_en, bnTitles.get(c.id)),
+      meta: headingMeta("collection", c, book, bnTitles.get(c.id)),
       filters: { kind: ["heading", "collection"], book: bookFilter },
       language: "en",
     });
@@ -271,8 +307,8 @@ for (const book of books) {
   for (const c of file.chapters) {
     await queue({
       url: `/book/${book.book_number}#chapter-${c.id}`,
-      content: headingContent(c.title_ar, c.title_en),
-      meta: headingMeta("chapter", c, book, {
+      content: headingContent(c.title_ar, c.title_en, bnTitles.get(c.id)),
+      meta: headingMeta("chapter", c, book, bnTitles.get(c.id), {
         ...(c.chapter_number != null ? { chapter_number: String(c.chapter_number) } : {}),
       }),
       filters: {

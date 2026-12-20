@@ -30,6 +30,7 @@ import {
 } from "@/lib/audio";
 import type { ContentLanguage } from "@/lib/language";
 import { toBengaliDigits } from "@/lib/normalize";
+import { recordHadithHistory } from "@/lib/record-hadith";
 
 /**
  * One <audio> element for the whole app, shown as a floating glass pill above the page.
@@ -269,7 +270,12 @@ export function AudioDock() {
           set({ paused: false });
         }}
         onPause={() => set({ paused: true })}
-        onPlaying={() => (skips.current = 0)}
+        onPlaying={() => {
+          skips.current = 0;
+          // chapter and book intro clips carry the first hadith's number but are not that hadith
+          const t = state.track;
+          if (t && !t.chapter && !t.book) void recordHadithHistory(t.n).catch(() => {});
+        }}
         onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
         onDurationChange={(e) => {
           const d = e.currentTarget.duration;
