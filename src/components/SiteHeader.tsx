@@ -8,6 +8,7 @@ import {
   Menu,
   Moon,
   Search,
+  Settings,
   Share2,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -209,6 +210,11 @@ function MenuSheet({ bn }: { bn: boolean }) {
               "/downloads",
               bn ? "ডাউনলোড" : "Downloads",
               <Download className={icon} aria-hidden />,
+            )}
+            {route(
+              "/settings",
+              bn ? "সেটিংস" : "Settings",
+              <Settings className={icon} aria-hidden />,
             )}
           </ul>
           <ReadingSettings bn={bn} />

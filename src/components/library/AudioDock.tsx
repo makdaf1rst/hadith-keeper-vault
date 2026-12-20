@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -33,6 +34,7 @@ import {
   type AudioTrack,
 } from "@/lib/audio";
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
+import type { BengaliStructureFile } from "@/lib/bengali-translations";
 import { cleanNumberedTitle } from "@/lib/display-titles";
 import type { ContentLanguage } from "@/lib/language";
 import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
@@ -136,6 +138,7 @@ const textButton = `inline-flex min-h-11 items-center gap-2 rounded-md px-2 text
 
 export function AudioDock() {
   const { track, paused } = usePlayer();
+  const queryClient = useQueryClient();
   const ref = useRef<HTMLAudioElement>(null);
   const gap = useRef<number | undefined>(undefined);
   const skips = useRef(0);
@@ -289,6 +292,14 @@ export function AudioDock() {
   const entry = track && !track.chapter ? history.find((h) => h.number === track.n) : undefined;
   const bookNumber = labelNumber(entry?.bookTitle);
   const chapterNumber = labelNumber(entry?.chapterTitle);
+  // The hadith page already cached this book's Bengali chapter titles; read them, never fetch here.
+  const bnChapters =
+    bn && bookNumber != null
+      ? queryClient
+          .getQueryData<BengaliStructureFile>(["bengali-structure", bookNumber])
+          ?.chapters.filter((c) => c.chapter_number === chapterNumber && c.title_bn)
+      : undefined;
+  const bnChapterTitle = bnChapters?.length === 1 ? (bnChapters[0]?.title_bn ?? null) : null;
   const label = {
     number: track && !track.chapter ? digits(track.n) : null,
     title: !track
@@ -297,9 +308,11 @@ export function AudioDock() {
         ? say("Introduction", "ভূমিকা")
         : track.chapter
           ? say("Chapter introduction", "অধ্যায়ের ভূমিকা")
-          : entry?.chapterTitle
-            ? cleanNumberedTitle(entry.chapterTitle, "chapter")
-            : `${say("Hadith", "হাদিস")} ${digits(track.n)}`,
+          : bn
+            ? (bnChapterTitle ?? `হাদিস ${digits(track.n)}`)
+            : entry?.chapterTitle
+              ? cleanNumberedTitle(entry.chapterTitle, "chapter")
+              : `Hadith ${track.n}`,
     where: [
       bookNumber == null
         ? null
@@ -409,7 +422,7 @@ export function AudioDock() {
             </div>
           </section>
 
-          <Dialog.Root open={open} onOpenChange={setOpen}>
+          <Dialog.Root open={open && !!track} onOpenChange={setOpen}>
             <Dialog.Portal>
               <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
               <Dialog.Content

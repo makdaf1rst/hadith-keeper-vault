@@ -90,6 +90,10 @@ assert.deepEqual(
 );
 assert.equal(longestRun(merged.days), 3);
 
+// A backup from a reader who never used practice carries no record: local on/portion stay as they are.
+const mine = withPortion({ ...other, on: false }, "5", at("2026-12-07"));
+assert.equal(mergePractice(mine, undefined, at("2026-12-07")), mine);
+
 // Garbage in storage or a damaged backup never throws.
 assert.deepEqual(parsePractice("nonsense", at("2026-12-07")), emptyPractice(at("2026-12-07")));
 assert.equal(parsePractice({ days: ["x", "2026-12-01"], portion: "7" }).portion, "1");

@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { mergePractice, readPractice, updatePractice, type Practice } from "@/lib/practice";
+import {
+  hasPractice,
+  mergePractice,
+  readPractice,
+  updatePractice,
+  type Practice,
+} from "@/lib/practice";
 
 export type Bookmark = {
   number: number;
@@ -105,7 +111,8 @@ export function useBookmarks() {
       version: 1,
       exportedAt: new Date().toISOString(),
       bookmarks,
-      practice: readPractice(),
+      // A default record would overwrite another device's on/portion settings on restore.
+      ...(hasPractice() ? { practice: readPractice() } : {}),
     };
   }
 

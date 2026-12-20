@@ -189,11 +189,13 @@ export function PracticeRow({ bn }: { bn: boolean }) {
           id="practice-heading"
           className="min-w-0 flex-1 text-[14.5px] leading-tight font-semibold text-foreground"
         >
-          {bn ? "দৈনিক পাঠ" : "Daily portion"}
-          <span className="font-normal text-muted-foreground">
-            {" "}
-            · {portionLabel(practice.portion, bn)}
-          </span>
+          <Link to="/settings" className={`-my-3 inline-block rounded-sm py-3 ${focusRing}`}>
+            {bn ? "দৈনিক পাঠ" : "Daily portion"}
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              · {portionLabel(practice.portion, bn)}
+            </span>
+          </Link>
         </h3>
         <span className="shrink-0 text-[13px] text-muted-foreground">{today}</span>
       </div>

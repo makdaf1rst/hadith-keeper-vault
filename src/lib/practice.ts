@@ -206,6 +206,7 @@ export function pendingNote(p: Practice): number | null {
 
 /** Restoring a backup: history is united (never lost), settings come from the backup. */
 export function mergePractice(local: Practice, incomingRaw: unknown, now = new Date()): Practice {
+  if (incomingRaw == null) return local;
   const incoming = parsePractice(incomingRaw, now);
   const read: Record<string, number[]> = { ...local.read };
   for (const [book, list] of Object.entries(incoming.read)) {
@@ -235,6 +236,14 @@ export function mergePractice(local: Practice, incomingRaw: unknown, now = new D
     },
     now,
   );
+}
+
+export function hasPractice(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem(KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function readPractice(): Practice {
