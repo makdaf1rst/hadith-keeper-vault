@@ -10,7 +10,7 @@
 import { useSyncExternalStore } from "react";
 
 import type { ContentLanguage } from "@/lib/language";
-import { AUDIO_BASE, MB_PER_CHAPTER, MB_PER_HADITH, isBookSaved, saveBook } from "@/lib/audio";
+import { AUDIO_BASE, MB_PER_CHAPTER, MB_PER_HADITH, isBookSaved, runWorkers, saveBook } from "@/lib/audio";
 
 const LIBRARY = "jk-library"; // same name as public/sw.js
 const PLAN_KEY = "jk-offline-plan";
@@ -138,12 +138,12 @@ async function saveText(manifest: Manifest, signal: AbortSignal) {
         }
       }
       done++;
-      if (done % 25 === 0 || done === urls.length) {
+      if (!signal.aborted && (done % 25 === 0 || done === urls.length)) {
         setState({ kind: "running", stage: "text", done, total: urls.length });
       }
     }
   };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  await runWorkers(PARALLEL, worker);
 
   // Drop files from older builds (renamed app code, rebuilt search index) so space doesn't creep.
   // The previous file list is kept in the cache: cache.keys() over ~40k entries throws
@@ -184,7 +184,7 @@ async function saveAudio(manifest: Manifest, lang: ContentLanguage, signal: Abor
         b.chapters,
         lang,
         (done) => {
-          if (done % 10 === 0) {
+          if (!signal.aborted && done % 10 === 0) {
             setState({ kind: "running", stage: "audio", done: before + done, total });
           }
         },
@@ -192,6 +192,7 @@ async function saveAudio(manifest: Manifest, lang: ContentLanguage, signal: Abor
       );
     }
     before += size(b);
+    signal.throwIfAborted();
     setState({ kind: "running", stage: "audio", done: before, total });
   }
 }
@@ -219,6 +220,7 @@ export async function startOfflineDownload(plan: OfflinePlan) {
       stage = "audio";
       await saveAudio(manifest, plan.audio, signal);
     }
+    signal.throwIfAborted();
     write(COMPLETE_KEY, JSON.stringify(plan));
     setState({ kind: "done" });
   } catch (error) {

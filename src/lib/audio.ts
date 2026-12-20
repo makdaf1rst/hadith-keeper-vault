@@ -21,6 +21,13 @@ export const LAST_HADITH = 16546;
 const CACHE = "jk-audio";
 const PARALLEL = 4;
 
+/** Runs the workers and resolves only once every one has stopped, so nothing writes state after a pause. */
+export async function runWorkers(count: number, worker: () => Promise<void>) {
+  const results = await Promise.allSettled(Array.from({ length: count }, worker));
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
 export const audioUrl = (n: number, lang: ContentLanguage) => `${AUDIO_BASE}/${lang}/${n}.mp3`;
 export const chapterAudioUrl = (id: string, lang: ContentLanguage) =>
   `${AUDIO_BASE}/chapters/${lang}/${id}.mp3`;
@@ -129,7 +136,7 @@ export async function saveBook(
       onProgress(++done, urls.length);
     }
   };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  await runWorkers(PARALLEL, worker);
   setBookSaved(book, lang, true);
 }
 

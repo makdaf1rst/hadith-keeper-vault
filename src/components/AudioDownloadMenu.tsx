@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Archive, Download, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AUDIO_BASE, audioUrl, chapterAudioUrl } from "@/lib/audio";
@@ -15,6 +15,7 @@ export function AudioDownloadMenu() {
   const [collectionId, setCollectionId] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
+  const abortRef = useRef<AbortController | null>(null);
   const books = useQuery({ queryKey: ["books"], queryFn: fetchBooks });
   const book = books.data?.find(b => b.id === bookId);
   const collections = useQuery({ queryKey: ["audio-collections", bookId], queryFn: () => fetchCollections(bookId), enabled: !!bookId });
@@ -25,6 +26,7 @@ export function AudioDownloadMenu() {
   async function run() {
     if (!canExport || !book) return;
     setBusy(true);
+    const { signal } = (abortRef.current = new AbortController());
     try {
       const selected = (hadiths.data ?? []).filter(h => !collectionId || h.collection_id === collectionId);
       const selectedChapters = (chapters.data ?? []).filter(c => !collectionId || c.collection_id === collectionId);
@@ -43,14 +45,16 @@ export function AudioDownloadMenu() {
       let found = 0;
       let missing = 0;
       for (let i = 0; i < files.length; i++) {
+        signal.throwIfAborted();
         const file = files[i]!;
         setProgress(`${i + 1} / ${files.length}`);
         let response = await cache?.match(file.url);
         if (!response) {
           try {
-            const fetched = await fetch(file.url);
+            const fetched = await fetch(file.url, { signal });
             if (fetched.ok) response = fetched;
           } catch { /* Keep any cached recordings even if offline. */ }
+          signal.throwIfAborted();
         }
         if (!response?.ok && response?.type !== "opaque") { missing++; continue; }
         try {
@@ -73,8 +77,9 @@ export function AudioDownloadMenu() {
       window.setTimeout(() => URL.revokeObjectURL(url), 60000);
       toast.success(bn ? "ZIP ডাউনলোড শুরু হয়েছে। Files অ্যাপে সংরক্ষণ করুন।" : "ZIP download started. Save it to Files.");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Audio ZIP export failed.");
+      if (!signal.aborted) toast.error(error instanceof Error ? error.message : "Audio ZIP export failed.");
     } finally {
+      abortRef.current = null;
       setBusy(false);
       setProgress("");
     }
@@ -106,6 +111,7 @@ export function AudioDownloadMenu() {
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
           {busy ? progress : (bn ? "অডিও ZIP ডাউনলোড" : "Download Audio ZIP")}
         </Button>
+        {busy ? <Button type="button" variant="outline" onClick={() => abortRef.current?.abort()}>{bn ? "বাতিল করুন" : "Cancel"}</Button> : null}
         <p className="text-xs text-muted-foreground">{bn ? "আইফোনের মেমরি সীমার কারণে বড় কিতাবের জন্য ছোট সংগ্রহ বেছে নিন।" : "For large Kitābs, choose smaller collections to avoid iPhone memory limits."}</p>
       </div>
     </section>
