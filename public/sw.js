@@ -163,10 +163,16 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request, FONTS));
     return;
   }
+  // The manifest keeps its name across deploys, so cache-first would pin returning
+  // readers to an old one (and its icons) forever.
+  if (isSameOrigin && url.pathname.endsWith(".webmanifest")) {
+    event.respondWith(networkFirst(request, ASSETS));
+    return;
+  }
   if (
     isSameOrigin &&
     (url.pathname.startsWith("/assets/") ||
-      /\.(?:png|ico|webp|svg|txt|webmanifest|woff2?)$/i.test(url.pathname))
+      /\.(?:png|ico|webp|svg|txt|woff2?)$/i.test(url.pathname))
   ) {
     event.respondWith(cacheFirst(request, ASSETS));
   }
