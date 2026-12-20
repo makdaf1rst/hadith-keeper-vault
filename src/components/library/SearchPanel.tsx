@@ -20,6 +20,7 @@ import {
   searchHadiths,
   searchHeadings,
   type HeadingHit,
+  type SearchLanguage,
 } from "@/lib/library-api";
 import {
   hadithsInRange,
@@ -36,6 +37,7 @@ import { normalizeEnglish, toArabicIndicDigits } from "@/lib/normalize";
 const ALL = "__all__";
 const RECENT_KEY = "jami-recent-searches";
 const SUGGESTIONS = ["الصلاة", "prayer", "1", "intention"];
+const SUGGESTIONS_BN = ["নিয়ত", "সালাত", "1"];
 
 function readRecent(): string[] {
   try {
@@ -67,8 +69,12 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   const [bookId, setBookId] = useState<string>(ALL);
   const [collectionId, setCollectionId] = useState<string>(ALL);
   const [chapterId, setChapterId] = useState<string>(ALL);
-  const [language, setLanguage] = useState<"all" | "ar" | "en">("all");
-  const { interfaceLanguage } = useLanguage();
+  const { interfaceLanguage, contentLanguage } = useLanguage();
+  // Bangla readers search the Bangla text by default; the stored choice loads after mount,
+  // so the default follows it until the reader picks a language themselves.
+  const defaultLanguage: SearchLanguage = contentLanguage === "bn" ? "bn" : "all";
+  const [pickedLanguage, setPickedLanguage] = useState<SearchLanguage | null>(null);
+  const language = pickedLanguage ?? defaultLanguage;
   const bn = interfaceLanguage === "bn";
   const headingLabel = (hit: HeadingHit) => {
     if (bn && hit.title_bn) return hit.title_bn;
@@ -179,12 +185,12 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   const bookById = useMemo(() => new Map((books.data ?? []).map((b) => [b.id, b])), [books.data]);
 
   const filtersActive =
-    bookId !== ALL || collectionId !== ALL || chapterId !== ALL || language !== "all";
+    bookId !== ALL || collectionId !== ALL || chapterId !== ALL || language !== defaultLanguage;
   const activeFilterCount = [
     bookId !== ALL,
     collectionId !== ALL,
     chapterId !== ALL,
-    language !== "all",
+    language !== defaultLanguage,
     advancedOpen,
   ].filter(Boolean).length;
 
@@ -289,7 +295,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
               {bn ? "এভাবে অনুসন্ধান করুন" : "Try searching with"}
             </h2>
             <div className="flex flex-wrap gap-2">
-              {SUGGESTIONS.map((term) => (
+              {(contentLanguage === "bn" ? SUGGESTIONS_BN : SUGGESTIONS).map((term) => (
                 <button
                   key={term}
                   type="button"
@@ -365,7 +371,10 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
           </SelectContent>
         </Select>
 
-        <Select value={language} onValueChange={(value) => setLanguage(value as typeof language)}>
+        <Select
+          value={language}
+          onValueChange={(value) => setPickedLanguage(value as SearchLanguage)}
+        >
           <SelectTrigger className="w-40 bg-card web:h-9 web:rounded-full">
             <SelectValue />
           </SelectTrigger>
@@ -373,6 +382,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
             <SelectItem value="all">{t.allLanguages}</SelectItem>
             <SelectItem value="ar">{t.arabic}</SelectItem>
             <SelectItem value="en">{t.english}</SelectItem>
+            <SelectItem value="bn">বাংলা</SelectItem>
           </SelectContent>
         </Select>
 
@@ -384,7 +394,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
               setBookId(ALL);
               setCollectionId(ALL);
               setChapterId(ALL);
-              setLanguage("all");
+              setPickedLanguage(null);
             }}
           >
             <X /> {t.clearFilters}
@@ -563,7 +573,14 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
                     </p>
                   ) : null}
                   {result.bengali_text ? (
-                    <p lang="bn" className="mt-1 text-sm text-muted-foreground">
+                    <p
+                      lang="bn"
+                      className={
+                        result.arabic_display
+                          ? "mt-1 text-sm text-muted-foreground"
+                          : "mt-2 text-[15px] leading-relaxed text-foreground/90"
+                      }
+                    >
                       {preview(result.bengali_text, "")}
                     </p>
                   ) : null}

@@ -13,7 +13,7 @@ type LanguageContextValue = {
 };
 
 const INTERFACE_KEY = "jami-interface-language";
-const CONTENT_KEY = "jami-content-language";
+export const CONTENT_KEY = "jami-content-language";
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 

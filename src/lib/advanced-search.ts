@@ -3,8 +3,11 @@ import {
   fetchBookHadiths,
   fetchBooks,
   fetchHadithByNumber,
+  hasBanglaIndex,
+  isBanglaSearch,
   searchHadiths,
   type HadithFull,
+  type SearchLanguage,
   type SearchResult,
 } from "@/lib/library-api";
 import { containsArabic, normalizeArabic, normalizeEnglish } from "@/lib/normalize";
@@ -25,7 +28,7 @@ export type AdvancedOptions = {
   grade: GradeFilter;
   exact: boolean;
   phrase: string;
-  language: "all" | "ar" | "en";
+  language: SearchLanguage;
 };
 
 const GRADE_PATTERNS: Record<Exclude<GradeFilter, "any">, RegExp[]> = {
@@ -47,11 +50,7 @@ export function hasGrade(hadith: HadithFull, grade: GradeFilter) {
   return GRADE_PATTERNS[grade].some((pattern) => pattern.test(haystack));
 }
 
-export function containsExactPhrase(
-  hadith: HadithFull,
-  phrase: string,
-  language: "all" | "ar" | "en",
-) {
+export function containsExactPhrase(hadith: HadithFull, phrase: string, language: SearchLanguage) {
   const raw = phrase.trim();
   if (!raw) return true;
   if (containsArabic(raw)) {
@@ -169,10 +168,6 @@ export async function searchBengaliInBook(
   return out.sort((a, b) => a.hadith_number - b.hadith_number);
 }
 
-function containsBengali(value: string) {
-  return /[\u0980-\u09FF]/.test(value);
-}
-
 function meaningfulWords(value: string, language: "ar" | "en" | "bn") {
   const normalized =
     language === "ar"
@@ -207,14 +202,15 @@ function minimumRememberedWordMatches(wordCount: number) {
 export async function searchRememberedWords(
   query: string,
   scope: { bookId: string | null; collectionId: string | null; chapterId: string | null },
-  language: "all" | "ar" | "en",
+  language: SearchLanguage,
   exact: boolean,
 ): Promise<AdvancedResult[]> {
   const raw = query.trim();
   if (!raw) return [];
 
-  if (containsBengali(raw)) {
-    return searchBengaliRememberedWords(raw, exact, scope);
+  if (isBanglaSearch(raw, language)) {
+    const indexed = await searchBengaliIndexWords(raw, exact, scope);
+    return indexed ?? searchBengaliRememberedWords(raw, exact, scope);
   }
 
   const detected: "ar" | "en" = containsArabic(raw) ? "ar" : "en";
@@ -257,6 +253,64 @@ export async function searchRememberedWords(
 
   const minimum = minimumRememberedWordMatches(words.length);
   return [...byId.values()]
+    .filter((result) => result.match_score >= minimum)
+    .sort((a, b) => b.match_score - a.match_score || a.hadith_number - b.hadith_number)
+    .slice(0, 200);
+}
+
+/**
+ * Remembered-words search over the Bangla index: one index query per word, ranked by how
+ * many words a hadith matches. Exact mode verifies the phrase against the full text of only
+ * the candidate books. Returns null when the Bangla index is unavailable (vite dev), so the
+ * caller falls back to scanning the translation files.
+ */
+async function searchBengaliIndexWords(
+  query: string,
+  exact: boolean,
+  scope: { bookId: string | null; collectionId: string | null; chapterId: string | null },
+): Promise<AdvancedResult[] | null> {
+  if (!(await hasBanglaIndex())) return null;
+  const words = meaningfulWords(query, "bn");
+  if (!words.length) return [];
+  const terms = exact ? [words.join(" ")] : words;
+  const searches = await Promise.all(
+    terms.map((word) => searchHadiths({ query: word, ...scope, language: "bn" })),
+  );
+
+  const byId = new Map<string, AdvancedResult & { match_score: number }>();
+  for (const hits of searches) {
+    for (const hit of hits) {
+      const existing = byId.get(hit.id);
+      if (existing) existing.match_score += 1;
+      else byId.set(hit.id, { ...hit, match_score: 1 });
+    }
+  }
+  let results = [...byId.values()];
+
+  if (exact) {
+    const needle = normalizeBengali(query);
+    const books = await fetchBooks();
+    const bookNumberById = new Map(books.map((book) => [book.id, book.book_number]));
+    const neededBooks = [...new Set(results.map((r) => r.book_id).filter(Boolean))] as string[];
+    const texts = new Map<number, string>();
+    await Promise.all(
+      neededBooks.map(async (bookId) => {
+        const bookNumber = bookNumberById.get(bookId);
+        if (bookNumber == null) return;
+        const translations = await fetchBengaliBookTranslations(bookNumber);
+        for (const r of results.filter((x) => x.book_id === bookId)) {
+          const text = translations[String(r.hadith_number)]?.text;
+          if (text) texts.set(r.hadith_number, text);
+        }
+      }),
+    );
+    results = results.filter((r) =>
+      normalizeBengali(texts.get(r.hadith_number) ?? "").includes(needle),
+    );
+  }
+
+  const minimum = exact ? 1 : minimumRememberedWordMatches(words.length);
+  return results
     .filter((result) => result.match_score >= minimum)
     .sort((a, b) => b.match_score - a.match_score || a.hadith_number - b.hadith_number)
     .slice(0, 200);
