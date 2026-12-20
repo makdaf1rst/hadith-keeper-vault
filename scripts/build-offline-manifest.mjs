@@ -18,6 +18,8 @@ const outputDir = path.resolve(
 
 // Folders saved whole. Top-level icons and the web manifest are added below.
 const FOLDERS = ["assets", "content", "pagefind"];
+// The Bangla search index is listed apart: the app saves it only for Bangla readers.
+const BN_SEARCH_FOLDER = "pagefind-bn";
 const TOP_LEVEL = /\.(?:png|ico|webmanifest)$/i;
 
 async function walk(dir) {
@@ -33,21 +35,27 @@ async function walk(dir) {
 // Build tools put a content hash in these names, so a saved copy never goes stale.
 // Every other file gets a hash here, and the app re-downloads it only when the hash changes.
 const HASHED_NAME =
-  /^\/(?:assets\/|pagefind\/(?:fragment|index|filter)\/|pagefind\/[^/]+\.pf_meta$)/;
+  /^\/(?:assets\/|pagefind(?:-bn)?\/(?:fragment|index|filter)\/|pagefind(?:-bn)?\/[^/]+\.pf_meta$)/;
 
 const files = [];
 const hashes = {};
 let bytes = 0;
-const add = async (full) => {
-  const url = "/" + path.relative(outputDir, full).split(path.sep).join("/");
-  files.push(url);
-  bytes += (await stat(full)).size;
+const bnFiles = [];
+let bnBytes = 0;
+const urlOf = (full) => "/" + path.relative(outputDir, full).split(path.sep).join("/");
+const hashOf = async (url, full) => {
   if (!HASHED_NAME.test(url)) {
     hashes[url] = createHash("sha1")
       .update(await readFile(full))
       .digest("hex")
       .slice(0, 12);
   }
+};
+const add = async (full) => {
+  const url = urlOf(full);
+  files.push(url);
+  bytes += (await stat(full)).size;
+  await hashOf(url, full);
 };
 
 for (const folder of FOLDERS) {
@@ -62,6 +70,19 @@ for (const entry of await readdir(outputDir, { withFileTypes: true })) {
   if (entry.isFile() && TOP_LEVEL.test(entry.name)) await add(path.join(outputDir, entry.name));
 }
 files.sort();
+
+const bnDir = path.join(outputDir, BN_SEARCH_FOLDER);
+if (!existsSync(bnDir)) {
+  console.error(`offline manifest: missing ${bnDir}; run build-search-index first`);
+  process.exit(1);
+}
+for (const full of await walk(bnDir)) {
+  const url = urlOf(full);
+  bnFiles.push(url);
+  bnBytes += (await stat(full)).size;
+  await hashOf(url, full);
+}
+bnFiles.sort();
 
 const readJson = async (file) => JSON.parse(await readFile(file, "utf8"));
 const books = await readJson(path.join(contentDir, "books.json"));
@@ -92,11 +113,12 @@ for (const book of [...books].sort((a, b) => a.book_number - b.book_number)) {
 
 const manifest = {
   version: new Date().toISOString(),
-  text: { bytes, files, hashes },
+  text: { bytes, files, hashes, bnSearch: { bytes: bnBytes, files: bnFiles } },
   audio: { books: audioBooks },
 };
 await writeFile(path.join(outputDir, "offline-manifest.json"), JSON.stringify(manifest));
 console.log(
   `offline manifest: ${files.length} files, ${(bytes / 1e6).toFixed(1)} MB, ` +
+    `+ Bangla search ${bnFiles.length} files, ${(bnBytes / 1e6).toFixed(1)} MB, ` +
     `${audioBooks.length} books of audio -> ${path.join(outputDir, "offline-manifest.json")}`,
 );

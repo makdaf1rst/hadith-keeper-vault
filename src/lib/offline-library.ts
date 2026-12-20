@@ -9,7 +9,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-import type { ContentLanguage } from "@/lib/language";
+import { CONTENT_KEY, type ContentLanguage } from "@/lib/language";
 import {
   AUDIO_BASE,
   MB_PER_CHAPTER,
@@ -35,7 +35,12 @@ export type OfflinePlan = { audio: ContentLanguage | null };
 
 type Manifest = {
   version: string;
-  text: { bytes: number; files: string[]; hashes: Record<string, string> };
+  text: {
+    bytes: number;
+    files: string[];
+    hashes: Record<string, string>;
+    bnSearch?: { bytes: number; files: string[] };
+  };
   audio: { books: { book: number; numbers: number[]; chapters: string[] }[] };
 };
 
@@ -95,6 +100,14 @@ export function getPlan(): OfflinePlan | null {
   }
 }
 
+// The Bangla search index (~23 MB) is saved only for readers whose content language is Bangla.
+const wantsBanglaSearch = () => read(CONTENT_KEY) === "bn";
+const bnSearchFiles = (manifest: Manifest) =>
+  wantsBanglaSearch() ? (manifest.text.bnSearch?.files ?? []) : [];
+// saved-text marker: a reader switching to or from Bangla gets the index added or dropped
+const textVersion = (manifest: Manifest) =>
+  wantsBanglaSearch() ? `${manifest.version}+bn` : manifest.version;
+
 export const wasPrompted = () => read(PROMPTED_KEY) === "1";
 export const markPrompted = () => write(PROMPTED_KEY, "1");
 
@@ -114,7 +127,10 @@ export async function estimateSizes() {
   const hadiths = manifest.audio.books.reduce((sum, b) => sum + b.numbers.length, 0);
   const chapters = manifest.audio.books.reduce((sum, b) => sum + b.chapters.length, 0);
   return {
-    textMb: Math.ceil(manifest.text.bytes / 1e6),
+    textMb: Math.ceil(
+      (manifest.text.bytes + (wantsBanglaSearch() ? (manifest.text.bnSearch?.bytes ?? 0) : 0)) /
+        1e6,
+    ),
     audioMb: AUDIO_BASE ? Math.ceil(hadiths * MB_PER_HADITH + chapters * MB_PER_CHAPTER) : 0,
   };
 }
@@ -124,7 +140,7 @@ export const isTextSaved = () => read(TEXT_KEY) !== null;
 async function saveText(manifest: Manifest, signal: AbortSignal) {
   const cache = await caches.open(LIBRARY);
   // the home page is what the app opens on, so keep a copy of it with the library
-  const urls = ["/", ...manifest.text.files];
+  const urls = ["/", ...manifest.text.files, ...bnSearchFiles(manifest)];
   const queue = [...urls];
   let done = 0;
   setState({ kind: "running", stage: "text", done, total: urls.length });
@@ -162,7 +178,7 @@ async function saveText(manifest: Manifest, signal: AbortSignal) {
     for (const url of old) await cache.delete(url);
   }
   await cache.put(SAVED_LIST, new Response(JSON.stringify(urls)));
-  write(TEXT_KEY, manifest.version);
+  write(TEXT_KEY, textVersion(manifest));
 }
 
 async function saveAudio(manifest: Manifest, lang: ContentLanguage, signal: AbortSignal) {
@@ -222,7 +238,7 @@ export async function startOfflineDownload(plan: OfflinePlan) {
       setOfflineState(plan); // offline launch: report what's already saved
       return;
     }
-    if (read(TEXT_KEY) !== manifest.version) await saveText(manifest, signal);
+    if (read(TEXT_KEY) !== textVersion(manifest)) await saveText(manifest, signal);
     if (plan.audio && AUDIO_BASE) {
       stage = "audio";
       await saveAudio(manifest, plan.audio, signal);

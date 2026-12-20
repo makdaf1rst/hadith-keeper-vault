@@ -5,7 +5,7 @@
  *   - navigations:            network-first, cache fallback after 4s or offline (jk-pages)
  *   - Supabase REST GETs:     stale-while-revalidate (jk-data)
  *   - build assets and fonts: cache-first (jk-assets, jk-fonts)
- *   - /content and /pagefind: network-first, cache fallback (jk-library)
+ *   - /content, /pagefind, /pagefind-bn: network-first, cache fallback (jk-library)
  * jk-library also holds the whole library when the reader saves it for offline
  * use (src/lib/offline-library.ts), so every page and search works with no network.
  * Never cached: /auth and /admin routes, /api, anything non-GET, /auth/v1.
@@ -150,7 +150,9 @@ self.addEventListener("fetch", (event) => {
   }
   if (
     isSameOrigin &&
-    (url.pathname.startsWith("/content/") || url.pathname.startsWith("/pagefind/"))
+    (url.pathname.startsWith("/content/") ||
+      url.pathname.startsWith("/pagefind/") ||
+      url.pathname.startsWith("/pagefind-bn/"))
   ) {
     event.respondWith(libraryFirst(request, url));
     return;
