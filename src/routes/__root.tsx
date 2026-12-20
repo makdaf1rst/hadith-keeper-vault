@@ -86,6 +86,13 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
+const FONTS_CSS =
+  "https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400..700;1,400..700&family=Inter:wght@400..700&display=swap";
+// A script-inserted stylesheet doesn't hold up first render the way a <link> in the markup does:
+// text paints in the fallback font and swaps when the web fonts arrive (display=swap).
+// React 19 hydration skips head nodes it didn't render, so this tag is left alone.
+const fontsLoaderScript = `(function(){var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(FONTS_CSS)};document.head.appendChild(l);})();`;
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -115,10 +122,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400..700;1,400..700&family=Inter:wght@400..700&display=swap",
-      },
+      // fetched early but applied by fontsLoaderScript, so it never blocks first paint
+      { rel: "preload", as: "style", href: FONTS_CSS },
       {
         rel: "icon",
         href: "/favicon.ico?v=book-1",
@@ -145,6 +150,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: fontsLoaderScript }} />
       </head>
       <body>
         {children}
