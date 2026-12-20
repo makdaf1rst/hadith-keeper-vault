@@ -31,7 +31,7 @@ type HadithIndexEntry = { n: number; b: number };
 let indexCache: Promise<Map<number, number>> | null = null;
 
 async function loadHadithIndex(): Promise<Map<number, number>> {
-  indexCache ??= fetch("/content/hadith-index.json", { cache: "no-store" })
+  indexCache ??= fetch("/content/hadith-index.json", { cache: "no-cache" })
     .then(async (response) => {
       if (!response.ok) {
         throw new Error(`Failed to load hadith index: ${response.status}`);
@@ -45,12 +45,9 @@ async function loadHadithIndex(): Promise<Map<number, number>> {
 
 async function loadBookTranslations(bookNumber: number): Promise<BengaliTranslationFile> {
   try {
-    const response = await fetch(
-      `/content/bengali/book-${bookNumber}/hadiths.json?v=${Date.now()}`,
-      {
-        cache: "no-store",
-      },
-    );
+    const response = await fetch(`/content/bengali/book-${bookNumber}/hadiths.json`, {
+      cache: "no-cache",
+    });
     if (response.status === 404) return {};
     if (!response.ok) {
       throw new Error(
@@ -64,8 +61,8 @@ async function loadBookTranslations(bookNumber: number): Promise<BengaliTranslat
     // ship safely without rewriting the multi-megabyte source translation files.
     try {
       const overridesResponse = await fetch(
-        `/content/bengali/book-${bookNumber}/qc-overrides.json?v=${Date.now()}`,
-        { cache: "no-store" },
+        `/content/bengali/book-${bookNumber}/qc-overrides.json`,
+        { cache: "no-cache" },
       );
       if (overridesResponse.ok) {
         const overrides = (await overridesResponse.json()) as BengaliTranslationFile;
@@ -113,12 +110,9 @@ export async function fetchBengaliTranslation(
 
 async function loadChapterTranslations(bookNumber: number): Promise<BengaliStructureFile> {
   try {
-    const response = await fetch(
-      `/content/bengali/book-${bookNumber}/chapters.json?v=${Date.now()}`,
-      {
-        cache: "no-store",
-      },
-    );
+    const response = await fetch(`/content/bengali/book-${bookNumber}/chapters.json`, {
+      cache: "no-cache",
+    });
     if (response.status === 404) return { collections: [], chapters: [] };
     if (!response.ok) {
       throw new Error(
