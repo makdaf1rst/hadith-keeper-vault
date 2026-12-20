@@ -38,6 +38,15 @@ export function normalizeEnglish(input: string): string {
   );
 }
 
+/** Keep in sync with normalizeBangla in scripts/build-search-index.mjs. */
+export function normalizeBangla(input: string): string {
+  return input.normalize("NFC").replace(/[\u200c\u200d]/g, "");
+}
+
+export function containsBengali(input: string): boolean {
+  return /[\u0980-\u09ff]/.test(input);
+}
+
 export function containsArabic(input: string): boolean {
   return /[\u0600-\u06FF]/.test(input);
 }

@@ -19,6 +19,7 @@ import {
   fetchCollections,
   searchHadiths,
   searchHeadings,
+  type HeadingHit,
 } from "@/lib/library-api";
 import {
   hadithsInRange,
@@ -69,6 +70,12 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   const [language, setLanguage] = useState<"all" | "ar" | "en">("all");
   const { interfaceLanguage } = useLanguage();
   const bn = interfaceLanguage === "bn";
+  const headingLabel = (hit: HeadingHit) => {
+    if (bn && hit.title_bn) return hit.title_bn;
+    if (hit.kind === "book") return formatBookTitle(hit.bookNumber ?? 0, hit.title_en ?? hit.title_ar);
+    if (hit.kind === "chapter") return formatChapterTitle(hit.chapterNumber, hit.title_en ?? hit.title_ar);
+    return hit.title_en ?? hit.title_ar;
+  };
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [rangeFrom, setRangeFrom] = useState("");
   const [rangeTo, setRangeTo] = useState("");
@@ -487,20 +494,26 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
             {headings.data.map((hit) => (
               <li key={`${hit.kind}-${hit.id}`} className="flex flex-wrap items-baseline gap-2">
                 <span className="text-xs text-muted-foreground capitalize">{hit.kind}</span>
-                {hit.kind === "book" && hit.bookNumber ? (
-                  <Link
-                    to="/book/$number"
-                    params={{ number: String(hit.bookNumber) }}
-                    className="text-primary underline-offset-4 hover:underline"
-                  >
-                    {formatBookTitle(hit.bookNumber, hit.title_en ?? hit.title_ar)}
-                  </Link>
+                {hit.bookNumber || hit.kind === "chapter" ? (
+                  hit.kind === "chapter" ? (
+                    <Link
+                      to="/chapter/$id"
+                      params={{ id: hit.id }}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      {headingLabel(hit)}
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/book/$number"
+                      params={{ number: String(hit.bookNumber) }}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      {headingLabel(hit)}
+                    </Link>
+                  )
                 ) : (
-                  <span>
-                    {hit.kind === "chapter"
-                      ? formatChapterTitle(hit.chapterNumber, hit.title_en ?? hit.title_ar)
-                      : (hit.title_en ?? hit.title_ar)}
-                  </span>
+                  <span>{headingLabel(hit)}</span>
                 )}
                 {hit.title_ar && hit.title_en ? (
                   <span className="arabic-text text-base! leading-normal! text-muted-foreground">

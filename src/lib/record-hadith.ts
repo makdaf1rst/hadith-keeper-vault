@@ -10,7 +10,9 @@ export async function recordHadithHistory(number: number) {
   const context = await fetchHadithContext(hadith);
   recordHistory({
     number: hadith.hadith_number,
-    bookTitle: context.book ? formatBookTitle(context.book.book_number, context.book.title_en) : null,
+    bookTitle: context.book
+      ? formatBookTitle(context.book.book_number, context.book.title_en)
+      : null,
     collectionTitle: context.collection?.title_en ?? null,
     chapterTitle: context.chapter
       ? formatChapterTitle(context.chapter.chapter_number, context.chapter.title_en)

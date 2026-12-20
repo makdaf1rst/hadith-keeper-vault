@@ -10,7 +10,14 @@
 import { useSyncExternalStore } from "react";
 
 import type { ContentLanguage } from "@/lib/language";
-import { AUDIO_BASE, MB_PER_CHAPTER, MB_PER_HADITH, isBookSaved, runWorkers, saveBook } from "@/lib/audio";
+import {
+  AUDIO_BASE,
+  MB_PER_CHAPTER,
+  MB_PER_HADITH,
+  isBookSaved,
+  runWorkers,
+  saveBook,
+} from "@/lib/audio";
 
 const LIBRARY = "jk-library"; // same name as public/sw.js
 const PLAN_KEY = "jk-offline-plan";
