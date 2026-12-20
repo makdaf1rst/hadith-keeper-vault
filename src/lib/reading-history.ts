@@ -64,3 +64,9 @@ export function useReadingHistory() {
   }, []);
   return history;
 }
+
+/** History keeps display labels ("2. The Book of Faith"), not ids; this reads the number back out. */
+export function labelNumber(label: string | null | undefined): number | null {
+  const match = /^(\d+)\./.exec(label ?? "");
+  return match ? Number(match[1]) : null;
+}

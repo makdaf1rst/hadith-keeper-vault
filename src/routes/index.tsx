@@ -7,7 +7,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
   Bookmark as BookmarkIcon,
-  BookOpen,
   Download,
   Languages,
   Menu,
@@ -16,13 +15,18 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { RecentChips } from "@/components/library/ContinueReading";
-import { AboutSection, BookGrid, ContinueCard, HomeHero } from "@/components/library/HomeDesktop";
+import {
+  AboutSection,
+  BookGrid,
+  BooksHeading,
+  ContinueBlock,
+  HomeHero,
+} from "@/components/library/HomeDesktop";
 import { LibraryTree } from "@/components/library/LibraryTree";
 import { BrandMark, DisplayMenu, headerIconBtn } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import type { Book } from "@/lib/library-api";
-import { useInterfaceText, useLanguage } from "@/lib/language";
+import { useLanguage } from "@/lib/language";
 import { toBengaliDigits } from "@/lib/normalize";
 
 const SITE = "https://jami-al-kamil.com/";
@@ -140,7 +144,6 @@ function Index() {
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
-  const t = useInterfaceText();
   const { interfaceLanguage } = useLanguage();
   const isBengali = interfaceLanguage === "bn";
 
@@ -261,23 +264,32 @@ function Index() {
       </header>
       <HomeHero bn={isBengali} onGuide={() => setGuideOpen(true)} />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 [.app_&]:pt-4">
-        <RecentChips />
-        <div className="mx-auto max-w-6xl space-y-14 pt-4 [.app_&]:hidden">
-          <ContinueCard bn={isBengali} />
-          <BookGrid bn={isBengali} />
+      <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6 [.app_&]:px-4 [.app_&]:pt-4 [.app_&]:pb-6">
+        <div className="web:lg:grid web:lg:grid-cols-[24rem_minmax(0,1fr)] web:lg:items-start web:lg:gap-14">
+          <div className="web:lg:sticky web:lg:top-24">
+            <ContinueBlock bn={isBengali} />
+          </div>
+          <div className="mt-8 web:lg:mt-0 [.app_&]:mt-6">
+            <div className="[.app_&]:hidden">
+              <BookGrid bn={isBengali} />
+            </div>
+            {/* app only: books expand in place; the website links each book to its page */}
+            <section aria-labelledby="app-books-heading" className="hidden [.app_&]:block">
+              <div className="px-1.5">
+                <BooksHeading bn={isBengali} id="app-books-heading" />
+              </div>
+              <div className="-mr-4 ml-1.5">
+                <LibraryTree
+                  selectedBookId={selectedBook?.id ?? null}
+                  onSelectBook={setSelectedBook}
+                />
+              </div>
+            </section>
+          </div>
+        </div>
+        <div className="mt-14 space-y-14 [.app_&]:hidden">
           <AboutSection bn={isBengali} />
           <HomeFaq bn={isBengali} />
-        </div>
-
-        {/* app only: the website uses BookGrid above */}
-        <div className="hidden [.app_&]:mt-6 [.app_&]:block">
-          <aside className="rounded-lg border border-border bg-sidebar p-3 [.app_&]:border-0 [.app_&]:bg-transparent [.app_&]:p-0">
-            <h2 className="mb-2 flex items-center gap-2 px-2 text-sm font-semibold tracking-wide text-sidebar-foreground uppercase [.app_&]:px-4 [.app_&]:font-sans [.app_&]:text-xs [.app_&]:text-muted-foreground">
-              <BookOpen className="size-4" aria-hidden /> {t.contents}
-            </h2>
-            <LibraryTree selectedBookId={selectedBook?.id ?? null} onSelectBook={setSelectedBook} />
-          </aside>
         </div>
       </main>
 
