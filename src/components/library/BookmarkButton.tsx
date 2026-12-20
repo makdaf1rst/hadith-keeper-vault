@@ -74,7 +74,7 @@ export function BookmarkButton({
       className={className}
     >
       {saved ? <BookmarkCheck aria-hidden /> : <Bookmark aria-hidden />}
-      <span className="web:sr-only">
+      <span className="sr-only">
         {saved ? (bn ? "বুকমার্ক করা" : "Bookmarked") : bn ? "বুকমার্ক" : "Bookmark"}
       </span>
     </Button>

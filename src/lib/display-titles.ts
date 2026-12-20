@@ -29,7 +29,7 @@ export function cleanNumberedTitle(
 
   // Chapter titles commonly retain a redundant "Chapter:" after their number.
   if (kind === "chapter") {
-    clean = clean.replace(/^chapter\s*(?::|[-–—])\s*/i, "");
+    clean = clean.replace(/^(?:chapter|অধ্যায়)\s*(?::|[-–—])\s*/i, "");
     if (hadLabeledNumber) clean = clean.replace(/^chapter\s+/i, "");
   } else {
     clean = clean.replace(/^book\s*(?::|[-–—])\s*/i, "");
@@ -81,7 +81,7 @@ export function orderCollectionChapters<
   return [...chapters].sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
 }
 
-/** Arabic book titles are stored as "١ - كتاب الوحي"; the number is shown in its own column. */
+/** Arabic book and chapter titles are stored as "١ — كتاب الوحي"; the number is shown on its own. */
 export function cleanArabicBookTitle(title: string | null | undefined): string {
   return (title ?? "")
     .trim()
