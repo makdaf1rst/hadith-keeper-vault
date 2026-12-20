@@ -173,6 +173,10 @@ function ChapterReadingPage() {
     /introduction/i.test(context.data.collection?.title_en ?? "");
 
   const digits = (n: number) => (isBengali ? toBengaliDigits(n) : String(n));
+  const neighbourLabel = (target: ReadingTarget, prefix: string) =>
+    target.kind === "chapter"
+      ? String(targetLabel(target, isBengali, t.chapter))
+      : `${prefix}: ${targetLabel(target, isBengali, t.chapter)}`;
   const shown = (value: string) => (isBengali ? toBengaliDigits(value) : value);
   const chapterTitle = context.data?.chapter
     ? contentLanguage === "bn" && bengaliChapter?.title_bn
@@ -245,7 +249,7 @@ function ChapterReadingPage() {
             <ReadingLink
               target={neighbours.data.previous}
               className={appHeaderButton}
-              aria-label={`${t.previousHadith}: ${targetLabel(neighbours.data.previous, isBengali, t.chapter)}`}
+              aria-label={neighbourLabel(neighbours.data.previous, t.previousHadith)}
             >
               <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden />
             </ReadingLink>
@@ -254,7 +258,7 @@ function ChapterReadingPage() {
             <ReadingLink
               target={neighbours.data.next}
               className={appHeaderButton}
-              aria-label={`${t.nextHadith}: ${targetLabel(neighbours.data.next, isBengali, t.chapter)}`}
+              aria-label={neighbourLabel(neighbours.data.next, t.nextHadith)}
             >
               <ChevronRight className="size-5" strokeWidth={1.6} aria-hidden />
             </ReadingLink>

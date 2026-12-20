@@ -466,10 +466,7 @@ function HomeFaq({ bn }: { bn: boolean }) {
       className="scroll-mt-20 border-t border-border pt-14 font-sans"
       lang={bn ? "bn" : "en"}
     >
-      <h2
-        id="faq-heading"
-        className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase"
-      >
+      <h2 id="faq-heading" className="text-xs font-semibold text-muted-foreground">
         {bn ? "সচরাচর জিজ্ঞাসা" : "Frequently asked questions"}
       </h2>
       <div className="mt-6 grid max-w-4xl gap-8 md:grid-cols-2">

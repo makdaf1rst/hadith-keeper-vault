@@ -78,8 +78,10 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   const bn = interfaceLanguage === "bn";
   const headingLabel = (hit: HeadingHit) => {
     if (bn && hit.title_bn) return hit.title_bn;
-    if (hit.kind === "book") return formatBookTitle(hit.bookNumber ?? 0, hit.title_en ?? hit.title_ar);
-    if (hit.kind === "chapter") return formatChapterTitle(hit.chapterNumber, hit.title_en ?? hit.title_ar);
+    if (hit.kind === "book")
+      return formatBookTitle(hit.bookNumber ?? 0, hit.title_en ?? hit.title_ar);
+    if (hit.kind === "chapter")
+      return formatChapterTitle(hit.chapterNumber, hit.title_en ?? hit.title_ar);
     return hit.title_en ?? hit.title_ar;
   };
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -256,7 +258,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
           {recent.length ? (
             <div>
               <div className="mb-2 flex items-center justify-between px-1">
-                <h2 className="font-sans text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <h2 className="font-sans text-xs font-semibold text-muted-foreground">
                   {bn ? "সাম্প্রতিক অনুসন্ধান" : "Recent searches"}
                 </h2>
                 <button
@@ -291,7 +293,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
             </div>
           ) : null}
           <div>
-            <h2 className="mb-2 px-1 font-sans text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <h2 className="mb-2 px-1 font-sans text-xs font-semibold text-muted-foreground">
               {bn ? "এভাবে অনুসন্ধান করুন" : "Try searching with"}
             </h2>
             <div className="flex flex-wrap gap-2">
@@ -497,9 +499,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
 
       {!advancedOpen && query && headings.data?.length ? (
         <div className="rounded-md border border-border bg-card px-4 py-3 web:rounded-2xl web:px-5">
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            {t.matchingHeadings}
-          </h3>
+          <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{t.matchingHeadings}</h3>
           <ul className="space-y-1 text-sm">
             {headings.data.map((hit) => (
               <li key={`${hit.kind}-${hit.id}`} className="flex flex-wrap items-baseline gap-2">

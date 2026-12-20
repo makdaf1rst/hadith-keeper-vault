@@ -161,7 +161,7 @@ function BookHadiths({ bookId }: { bookId: string }) {
     <ul className="space-y-0.5">
       {sections.map((section, i) => (
         <li key={section[0]!.id} className="border-l border-border pl-2">
-          <p className="px-2 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="px-2 py-1 text-xs font-semibold text-muted-foreground">
             {t.section} {isBengali ? toBengaliDigits(i + 1) : i + 1}
           </p>
           <HadithChips hadiths={section} />

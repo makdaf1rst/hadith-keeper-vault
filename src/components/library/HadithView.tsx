@@ -406,7 +406,7 @@ function MetaRow({ en, ar }: { en: string | null | undefined; ar: string | null 
     <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-[13px] leading-snug text-muted-foreground mt-1 first:mt-0">
       {en ? <span>{en}</span> : null}
       {ar ? (
-        <span lang="ar" dir="rtl" className="ml-auto font-arabic text-[15px] leading-normal">
+        <span lang="ar" dir="rtl" className="ms-auto font-arabic text-[15px] leading-normal">
           {ar}
         </span>
       ) : null}

@@ -345,7 +345,7 @@ export function OfflineLibrarySettings() {
               <button
                 type="button"
                 onClick={() => void startOfflineDownload(c.plan)}
-                className={`flex min-h-[52px] w-full items-center gap-3 border-b border-rule py-2.5 pr-1 text-left transition-colors hover:bg-accent-wash ${focusRing}`}
+                className={`flex min-h-[52px] w-full items-center gap-3 border-b border-rule py-2.5 pe-1 text-start transition-colors hover:bg-accent-wash ${focusRing}`}
               >
                 <Download
                   className="size-[18px] shrink-0 text-ink-3"
