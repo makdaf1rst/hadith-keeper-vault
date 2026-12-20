@@ -102,13 +102,11 @@ function getWorkerAssetsBinding(): AssetsBinding | null {
  */
 const fetchContent = createIsomorphicFn()
   .client(async (path: string): Promise<unknown> => {
-    // A unique request URL prevents iOS WKWebView/CDN caches from serving an
-    // outdated hadith chunk after a content correction. The service worker still
-    // saves the same pathname for offline reading; audio caches are unaffected.
-    const url = path.startsWith("hadith-chunks/")
-      ? `/content/${path}?sync=${Date.now()}`
-      : `/content/${path}`;
-    const response = await fetch(url, { cache: "no-store" });
+    // no-cache revalidates every load against the ETag the host sends, so a content
+    // correction arrives on the next read while an unchanged file costs a 304, not a
+    // full download. (A Date.now() query never reached the edge: Cloudflare assets
+    // ignore the query string.)
+    const response = await fetch(`/content/${path}`, { cache: "no-cache" });
     if (!response.ok) throw new Error(`Failed to load /content/${path}: ${response.status}`);
     return response.json();
   })

@@ -120,15 +120,36 @@ const libraryKey = (url) => url.origin + url.pathname;
 
 // Content JSON and the search index: fresh when the network answers within
 // NAV_TIMEOUT_MS, saved copy when it doesn't, so a weak signal never hangs reading.
-// no-store skips the HTTP cache so an answering network always returns the latest
-// correction. jk-library and jk-audio are never cleared here.
-async function libraryFirst(request, url) {
+// no-cache revalidates with the host's ETag on every read: a correction arrives as a
+// 200, an unchanged file as a 304 served from the HTTP cache. The bulk offline save
+// asks for no-store, which is kept so it doesn't fill the HTTP cache a second time, and
+// writes its own jk-library copy (with its hash header), so it isn't saved here too.
+// Otherwise the jk-library copy is rewritten only when the ETag moved, off the response path.
+// jk-library and jk-audio are never cleared here.
+async function libraryFirst(event, url) {
+  const { request } = event;
   const cache = await caches.open(LIBRARY);
   const key = libraryKey(url);
-  const network = fetch(request, { cache: "no-store" }).then(async (response) => {
-    if (response.ok) await cache.put(key, response.clone());
-    return response;
-  });
+  const mode = request.cache === "no-store" ? "no-store" : "no-cache";
+  const network = fetch(request, { cache: mode });
+  if (mode === "no-cache") {
+    // registered before the race below so it clones before the page reads the body
+    event.waitUntil(
+      network
+        .then(async (response) => {
+          if (!response.ok) return;
+          const copy = response.clone();
+          const etag = copy.headers.get("etag");
+          const saved = etag ? await cache.match(key) : undefined;
+          if (saved && saved.headers.get("etag") === etag) {
+            await copy.body?.cancel();
+            return;
+          }
+          await cache.put(key, copy);
+        })
+        .catch(() => {}),
+    );
+  }
   const timeout = new Promise((resolve) => setTimeout(resolve, NAV_TIMEOUT_MS));
   const first = await Promise.race([network.catch(() => undefined), timeout]);
   if (first && first.status < 500) return first;
@@ -154,7 +175,7 @@ self.addEventListener("fetch", (event) => {
       url.pathname.startsWith("/pagefind/") ||
       url.pathname.startsWith("/pagefind-bn/"))
   ) {
-    event.respondWith(libraryFirst(request, url));
+    event.respondWith(libraryFirst(event, url));
     return;
   }
   if (isSupabaseDataRequest(url)) {

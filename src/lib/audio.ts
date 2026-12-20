@@ -109,6 +109,7 @@ export async function saveBook(
   lang: ContentLanguage,
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
+  parallel = PARALLEL,
 ) {
   if (!hasCache()) throw new Error("This browser can't save audio for offline use.");
   const needed = (numbers.length * MB_PER_HADITH + chapters.length * MB_PER_CHAPTER) * 1e6;
@@ -136,7 +137,7 @@ export async function saveBook(
       onProgress(++done, urls.length);
     }
   };
-  await runWorkers(PARALLEL, worker);
+  await runWorkers(parallel, worker);
   setBookSaved(book, lang, true);
 }
 
