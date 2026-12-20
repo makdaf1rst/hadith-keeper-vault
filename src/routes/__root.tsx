@@ -177,7 +177,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         {/* app only: bottom padding keeps page content clear of the fixed TabBar */}
         <SiteHeader />
-        <div className="[.app_&]:pb-[calc(5rem+env(safe-area-inset-bottom))]">
+        <div className="[.app_&]:pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
           <Outlet />
         </div>
         <SiteFooter />

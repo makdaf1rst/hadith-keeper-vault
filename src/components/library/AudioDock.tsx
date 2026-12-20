@@ -1,6 +1,10 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
+import * as Dialog from "@radix-ui/react-dialog";
 import {
-  MoreHorizontal,
+  BookOpen,
+  ChevronDown,
+  Gauge,
+  Headphones,
   Pause,
   Play,
   RotateCcw,
@@ -28,12 +32,16 @@ import {
   playableSrc,
   type AudioTrack,
 } from "@/lib/audio";
+import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
+import { cleanNumberedTitle } from "@/lib/display-titles";
 import type { ContentLanguage } from "@/lib/language";
-import { toBengaliDigits } from "@/lib/normalize";
+import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
 import { recordHadithHistory } from "@/lib/record-hadith";
+import { labelNumber, useReadingHistory } from "@/lib/reading-history";
 
 /**
- * One <audio> element for the whole app, shown as a floating glass pill above the page.
+ * One <audio> element for the whole app, docked as a mini player above the tab bar; tapping it
+ * opens the full player sheet.
  * Playback survives navigation, and because it's the same element the browser keeps
  * allowing auto-advance after the first tap.
  */
@@ -117,12 +125,13 @@ const pagePath = (t: Track) =>
   t.book ? `/book/${t.book}` : t.chapter ? `/chapter/${t.chapter}` : `/hadith/${t.n}`;
 
 const clock = (s: number, bn: boolean) => {
-  const v = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  const v = `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   return bn ? toBengaliDigits(v) : v;
 };
 
-const iconButton =
-  "inline-flex size-9 items-center justify-center rounded-full text-foreground/80 transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-35 [&_svg]:size-[18px]";
+const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+const iconButton = `inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent-wash disabled:opacity-35 [&_svg]:size-6 ${focusRing}`;
+const textButton = `inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-[14px] font-medium text-ink-2 transition-colors hover:bg-accent-wash hover:text-foreground [&_svg]:size-[18px] ${focusRing}`;
 
 export function AudioDock() {
   const { track, paused } = usePlayer();
@@ -133,8 +142,16 @@ export function AudioDock() {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
+  const [open, setOpen] = useState(false);
+  const history = useReadingHistory();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+
+  function goToPage(t: Track) {
+    if (t.book) void navigate({ to: "/book/$number", params: { number: String(t.book) } });
+    else if (t.chapter) void navigate({ to: "/chapter/$id", params: { id: t.chapter } });
+    else void navigate({ to: "/hadith/$number", params: { number: String(t.n) } });
+  }
 
   useEffect(() => {
     el = ref.current;
@@ -214,9 +231,7 @@ export function AudioDock() {
     const path = track ? pagePath(track) : null;
     followed.current = path;
     if (!track || prev === null || prev === path || pathname !== prev) return;
-    if (track.book) void navigate({ to: "/book/$number", params: { number: String(track.book) } });
-    else if (track.chapter) void navigate({ to: "/chapter/$id", params: { id: track.chapter } });
-    else void navigate({ to: "/hadith/$number", params: { number: String(track.n) } });
+    goToPage(track);
     // pathname is read, not watched: moving to another page must not trigger a jump
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track]);
@@ -244,6 +259,7 @@ export function AudioDock() {
     el?.pause();
     el?.removeAttribute("src");
     el?.load();
+    setOpen(false);
     set({ track: null, paused: true });
   }
 
@@ -259,6 +275,41 @@ export function AudioDock() {
 
   const bn = track?.lang === "bn";
   const say = (en: string, b: string) => (bn ? b : en);
+  const digits = (n: number) => (bn ? toBengaliDigits(n) : String(n));
+  const entry = track && !track.chapter ? history.find((h) => h.number === track.n) : undefined;
+  const bookNumber = labelNumber(entry?.bookTitle);
+  const chapterNumber = labelNumber(entry?.chapterTitle);
+  const label = {
+    number: track && !track.chapter ? digits(track.n) : null,
+    title: !track
+      ? ""
+      : track.book
+        ? say("Introduction", "ভূমিকা")
+        : track.chapter
+          ? say("Chapter introduction", "অধ্যায়ের ভূমিকা")
+          : entry?.chapterTitle
+            ? cleanNumberedTitle(entry.chapterTitle, "chapter")
+            : `${say("Hadith", "হাদিস")} ${digits(track.n)}`,
+    where: [
+      bookNumber == null
+        ? null
+        : cleanNumberedTitle(
+            (bn ? getBengaliBookTitle(bookNumber) : null) ?? entry?.bookTitle,
+            "book",
+          ),
+      chapterNumber == null ? null : `${say("Chapter", "অধ্যায়")} ${digits(chapterNumber)}`,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    voice: say("English voice", "বাংলা কণ্ঠ"),
+  };
+  const progress = duration ? Math.min(100, (time / duration) * 100) : 0;
+  const playIcon = (size: string) =>
+    paused ? (
+      <Play className={`${size} translate-x-px`} fill="currentColor" strokeWidth={0} aria-hidden />
+    ) : (
+      <Pause className={size} fill="currentColor" strokeWidth={0} aria-hidden />
+    );
 
   return (
     <>
@@ -286,60 +337,44 @@ export function AudioDock() {
       />
       {track ? (
         <>
-          {/* keeps the end of the page clear of the floating pill */}
-          <div aria-hidden className="h-24" />
+          {/* keeps the end of the page clear of the docked player */}
+          <div aria-hidden className="h-16" />
           <section
             aria-label={say("Audio player", "অডিও প্লেয়ার")}
-            className="glass fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-full px-5 pt-1.5 pb-2 font-sans [.app_&]:bottom-[calc(5rem+env(safe-area-inset-bottom))]"
+            className="fixed inset-x-0 bottom-0 z-40 border-t border-rule bg-paper-2 pb-[env(safe-area-inset-bottom)] font-sans [.app_&]:bottom-[calc(3.5rem+env(safe-area-inset-bottom))] [.app_&]:pb-0"
           >
-            <div className="flex items-center justify-center gap-0.5 sm:gap-1.5">
-              <DropdownMenu>
-                <DropdownMenuTrigger className={iconButton} aria-label={say("More", "আরও")}>
-                  <MoreHorizontal />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="top" align="start" className="font-sans">
-                  <DropdownMenuLabel>{say("Playback speed", "গতি")}</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup value={String(speed)} onValueChange={chooseSpeed}>
-                    {SPEEDS.map((s) => (
-                      <DropdownMenuRadioItem key={s} value={String(s)}>
-                        {bn ? toBengaliDigits(s) : s}×
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            <div aria-hidden className="absolute inset-x-0 -top-px h-0.5">
+              <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+            </div>
+            <div className="mx-auto flex h-[62px] max-w-2xl items-center gap-1 pr-1.5 pl-4">
               <button
                 type="button"
-                className={iconButton}
-                aria-label={say("Previous hadith", "আগের হাদিস")}
-                disabled={!nextTrack(track, -1)}
-                onClick={() => void step(-1)}
+                aria-haspopup="dialog"
+                aria-label={`${say("Open player", "প্লেয়ার খুলুন")}: ${label.title}`}
+                onClick={() => setOpen(true)}
+                className={`flex h-full min-w-0 flex-1 items-center gap-3 rounded-md text-left ${focusRing}`}
               >
-                <SkipBack />
+                {label.number ? (
+                  <span className="min-w-7 text-center font-serif text-[26px] leading-none font-light text-primary tabular-nums">
+                    {label.number}
+                  </span>
+                ) : null}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-serif text-[15px] leading-tight font-medium text-foreground">
+                    {label.title}
+                  </span>
+                  <span className="mt-[3px] block truncate text-[12.5px] leading-tight text-muted-foreground tabular-nums">
+                    {label.voice} · {clock(time, bn)} / {clock(duration, bn)}
+                  </span>
+                </span>
               </button>
               <button
                 type="button"
                 className={iconButton}
-                aria-label={say("Back 10 seconds", "১০ সেকেন্ড পিছনে")}
-                onClick={() => seek(-SEEK_S)}
-              >
-                <RotateCcw />
-              </button>
-              <button
-                type="button"
-                className={`${iconButton} size-11! bg-primary text-primary-foreground! hover:bg-primary/90 [&_svg]:size-5! [&_svg]:fill-current`}
                 aria-label={paused ? say("Play", "চালান") : say("Pause", "থামান")}
                 onClick={toggle}
               >
-                {paused ? <Play /> : <Pause />}
-              </button>
-              <button
-                type="button"
-                className={iconButton}
-                aria-label={say("Forward 10 seconds", "১০ সেকেন্ড সামনে")}
-                onClick={() => seek(SEEK_S)}
-              >
-                <RotateCw />
+                {playIcon("size-[26px]")}
               </button>
               <button
                 type="button"
@@ -348,36 +383,180 @@ export function AudioDock() {
                 disabled={!nextTrack(track, 1)}
                 onClick={() => void step(1)}
               >
-                <SkipForward />
+                <SkipForward fill="currentColor" strokeWidth={1.6} aria-hidden />
               </button>
-              <button
-                type="button"
-                className={iconButton}
-                aria-label={say("Close player", "প্লেয়ার বন্ধ করুন")}
-                onClick={close}
-              >
-                <X />
-              </button>
-            </div>
-            <div className="flex items-center gap-2 text-[11px] tabular-nums text-muted-foreground">
-              <span>{clock(time, bn)}</span>
-              <input
-                type="range"
-                aria-label={say("Position", "অবস্থান")}
-                min={0}
-                max={duration || 0}
-                step={0.1}
-                value={Math.min(time, duration || 0)}
-                onChange={(e) => {
-                  if (el) el.currentTime = Number(e.target.value);
-                }}
-                className="h-1 flex-1 cursor-pointer accent-primary"
-              />
-              <span>{clock(duration, bn)}</span>
             </div>
           </section>
+
+          <Dialog.Root open={open} onOpenChange={setOpen}>
+            <Dialog.Portal>
+              <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+              <Dialog.Content
+                aria-describedby={undefined}
+                className="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[calc(100dvh-2.5rem)] max-w-lg overflow-y-auto rounded-t-[22px] bg-background pb-[calc(1.25rem+env(safe-area-inset-bottom))] font-sans text-foreground shadow-2xl duration-300 data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom"
+              >
+                <div
+                  aria-hidden
+                  className="mx-auto mt-2 h-[5px] w-[38px] rounded-full bg-rule-strong"
+                />
+                <div className="grid h-12 grid-cols-[52px_1fr_52px] items-center px-1">
+                  <Dialog.Close
+                    className={`${iconButton} justify-self-center`}
+                    aria-label={say("Collapse player", "প্লেয়ার ছোট করুন")}
+                  >
+                    <ChevronDown aria-hidden />
+                  </Dialog.Close>
+                  <Dialog.Title className="text-center font-sans text-[13.5px] font-medium text-ink-2">
+                    {label.voice}
+                  </Dialog.Title>
+                  <button
+                    type="button"
+                    className={`${iconButton} justify-self-center`}
+                    aria-label={say("Show the text", "লেখা দেখুন")}
+                    onClick={() => {
+                      setOpen(false);
+                      goToPage(track);
+                    }}
+                  >
+                    <BookOpen aria-hidden />
+                  </button>
+                </div>
+
+                <div className="px-[26px] pt-4">
+                  {label.number ? (
+                    <Folio n={track.n} label={label.number} />
+                  ) : (
+                    <Headphones className="size-12 text-primary" strokeWidth={1.4} aria-hidden />
+                  )}
+                  {label.where ? (
+                    <p className="mt-4 text-[13.5px] leading-snug text-muted-foreground">
+                      {label.where}
+                    </p>
+                  ) : null}
+                  <h2 className="mt-1 font-serif text-[26px] leading-[1.14] font-medium tracking-[-0.014em]">
+                    {label.title}
+                  </h2>
+                </div>
+
+                <div className="px-[26px] pt-5">
+                  <input
+                    type="range"
+                    aria-label={say("Position", "অবস্থান")}
+                    min={0}
+                    max={duration || 0}
+                    step={0.1}
+                    value={Math.min(time, duration || 0)}
+                    onChange={(e) => {
+                      if (el) el.currentTime = Number(e.target.value);
+                    }}
+                    className="h-1.5 w-full cursor-pointer accent-primary"
+                  />
+                  <div className="mt-2 flex justify-between text-[12.5px] font-medium text-muted-foreground tabular-nums">
+                    <span>{clock(time, bn)}</span>
+                    <span>−{clock(Math.max(0, duration - time), bn)}</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-[1fr_1fr_72px_1fr_1fr] items-center justify-items-center px-[18px] pt-2">
+                  <button
+                    type="button"
+                    className={iconButton}
+                    aria-label={say("Back 10 seconds", "১০ সেকেন্ড পিছনে")}
+                    onClick={() => seek(-SEEK_S)}
+                  >
+                    <RotateCcw aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className={`${iconButton} size-[52px] [&_svg]:size-7`}
+                    aria-label={say("Previous hadith", "আগের হাদিস")}
+                    disabled={!nextTrack(track, -1)}
+                    onClick={() => void step(-1)}
+                  >
+                    <SkipBack strokeWidth={1.6} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className={`grid size-[70px] place-items-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 ${focusRing} focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
+                    aria-label={paused ? say("Play", "চালান") : say("Pause", "থামান")}
+                    onClick={toggle}
+                  >
+                    {playIcon("size-7")}
+                  </button>
+                  <button
+                    type="button"
+                    className={`${iconButton} size-[52px] [&_svg]:size-7`}
+                    aria-label={say("Next hadith", "পরের হাদিস")}
+                    disabled={!nextTrack(track, 1)}
+                    onClick={() => void step(1)}
+                  >
+                    <SkipForward strokeWidth={1.6} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className={iconButton}
+                    aria-label={say("Forward 10 seconds", "১০ সেকেন্ড সামনে")}
+                    onClick={() => seek(SEEK_S)}
+                  >
+                    <RotateCw aria-hidden />
+                  </button>
+                </div>
+
+                <div className="mx-[26px] mt-5 flex items-center justify-between border-t border-rule pt-2">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      className={`${textButton} tabular-nums`}
+                      aria-label={`${say("Playback speed", "গতি")}: ${digits(speed)}×`}
+                    >
+                      <Gauge aria-hidden />
+                      {digits(speed)}×
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent side="top" align="start" className="font-sans">
+                      <DropdownMenuLabel>{say("Playback speed", "গতি")}</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup value={String(speed)} onValueChange={chooseSpeed}>
+                        {SPEEDS.map((s) => (
+                          <DropdownMenuRadioItem key={s} value={String(s)}>
+                            {digits(s)}×
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <button type="button" className={textButton} onClick={close}>
+                    <X aria-hidden />
+                    {say("Close player", "প্লেয়ার বন্ধ করুন")}
+                  </button>
+                </div>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
         </>
       ) : null}
     </>
+  );
+}
+
+/** The bilingual hadith number: Latin (or Bangla) left, Arabic-Indic right, joined by a hairline. */
+function Folio({ n, label }: { n: number; label: string }) {
+  // the big numeral shrinks with its digit count so five digits still fit a phone
+  const size = [104, 104, 84, 68, 56][String(n).length - 1] ?? 56;
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        className="font-serif leading-none font-light tracking-[-0.02em] text-primary tabular-nums"
+        style={{ fontSize: size }}
+      >
+        {label}
+      </span>
+      <span aria-hidden className="h-px flex-1 translate-y-1 bg-rule-strong" />
+      <span
+        lang="ar"
+        aria-hidden
+        className="translate-y-1 font-arabic leading-none text-ink-3"
+        style={{ fontSize: Math.round(size * 0.56) }}
+      >
+        {toArabicIndicDigits(n)}
+      </span>
+    </div>
   );
 }
