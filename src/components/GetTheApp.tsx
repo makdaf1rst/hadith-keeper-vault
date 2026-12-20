@@ -45,7 +45,13 @@ function StoreButton({ platform, bn }: { platform: Platform; bn: boolean }) {
   }
   const label = bn ? "App Store থেকে নিন" : "Download on the App Store";
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="self-center rounded-lg" aria-label={label}>
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="self-center rounded-lg"
+      aria-label={label}
+    >
       <img
         src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83"
         alt={label}
@@ -66,9 +72,11 @@ export function GetTheAppButtons() {
   useEffect(() => setShow(!inApp()), []);
   if (!show) return null;
   return (
-    <section className="mt-6 rounded-xl border border-gold/40 bg-parchment p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">{bn ? "অ্যাপটি নিন" : "Get the App"}</h2>
-      <p className="mt-1 text-muted-foreground">
+    <section className="mt-10 border-t border-rule pt-6 font-sans">
+      <h2 className="font-serif text-[22px] leading-tight font-medium tracking-[-0.01em] text-foreground">
+        {bn ? "অ্যাপটি নিন" : "Get the App"}
+      </h2>
+      <p className="mt-1.5 text-[15px] text-muted-foreground">
         {bn ? "ফোনে পড়ুন ও শুনুন, অফলাইনেও।" : "Read and listen on your phone, offline too."}
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
