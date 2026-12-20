@@ -15,6 +15,7 @@ import {
   pauseOfflineDownload,
   removeOfflineText,
   resumeOfflineDownload,
+  scheduleOfflineResume,
   startOfflineDownload,
   supportsOffline,
   useOfflineLibrary,
@@ -57,7 +58,7 @@ export function OfflinePrompt() {
 
   useEffect(() => {
     if (!supportsOffline()) return;
-    resumeOfflineDownload();
+    const cancelResume = scheduleOfflineResume();
     const onOnline = () => resumeOfflineDownload();
     window.addEventListener("online", onOnline);
 
@@ -75,6 +76,7 @@ export function OfflinePrompt() {
     if (tourSeen) maybeShow();
     window.addEventListener(WELCOME_CLOSED_EVENT, maybeShow);
     return () => {
+      cancelResume();
       window.removeEventListener("online", onOnline);
       window.removeEventListener(WELCOME_CLOSED_EVENT, maybeShow);
     };

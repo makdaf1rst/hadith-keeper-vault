@@ -27,6 +27,12 @@ const PAUSED_KEY = "jk-offline-paused";
 const COMPLETE_KEY = "jk-offline-complete"; // the plan that last finished in full
 const OFFLINE_MESSAGE = "No connection. The download continues when you're back online.";
 const PARALLEL = 8;
+// A save picked up again at launch runs behind the page the reader is on; fewer at once
+// keeps the radio and CPU free for what they're reading.
+const BACKGROUND_PARALLEL = 3;
+// How long after load a resumed save waits before it starts, so it never competes
+// with the first screen.
+const RESUME_DELAY_MS = 15_000;
 const HASH_HEADER = "x-jk-hash";
 // file list of the last completed save, so a later save can delete what a new build dropped
 const SAVED_LIST = "/__offline-saved-files.json";
@@ -113,7 +119,8 @@ export const markPrompted = () => write(PROMPTED_KEY, "1");
 
 let manifestPromise: Promise<Manifest> | null = null;
 export function loadManifest(): Promise<Manifest> {
-  manifestPromise ??= fetch("/offline-manifest.json", { cache: "no-store" }).then((res) => {
+  // revalidated with the host's ETag: a 304 at most launches instead of the whole list
+  manifestPromise ??= fetch("/offline-manifest.json", { cache: "no-cache" }).then((res) => {
     if (!res.ok) throw new Error("The offline file list isn't available right now.");
     return res.json() as Promise<Manifest>;
   });
@@ -137,7 +144,7 @@ export async function estimateSizes() {
 
 export const isTextSaved = () => read(TEXT_KEY) !== null;
 
-async function saveText(manifest: Manifest, signal: AbortSignal) {
+async function saveText(manifest: Manifest, signal: AbortSignal, parallel: number) {
   const cache = await caches.open(LIBRARY);
   // the home page is what the app opens on, so keep a copy of it with the library
   const urls = ["/", ...manifest.text.files, ...bnSearchFiles(manifest)];
@@ -166,7 +173,7 @@ async function saveText(manifest: Manifest, signal: AbortSignal) {
       }
     }
   };
-  await runWorkers(PARALLEL, worker);
+  await runWorkers(parallel, worker);
 
   // Drop files from older builds (renamed app code, rebuilt search index) so space doesn't creep.
   // The previous file list is kept in the cache: cache.keys() over ~40k entries throws
@@ -181,7 +188,12 @@ async function saveText(manifest: Manifest, signal: AbortSignal) {
   write(TEXT_KEY, textVersion(manifest));
 }
 
-async function saveAudio(manifest: Manifest, lang: ContentLanguage, signal: AbortSignal) {
+async function saveAudio(
+  manifest: Manifest,
+  lang: ContentLanguage,
+  signal: AbortSignal,
+  parallel: number | undefined,
+) {
   const books = manifest.audio.books;
   const size = (b: (typeof books)[number]) => b.numbers.length + b.chapters.length;
   const total = books.reduce((sum, b) => sum + size(b), 0);
@@ -212,6 +224,7 @@ async function saveAudio(manifest: Manifest, lang: ContentLanguage, signal: Abor
           }
         },
         signal,
+        parallel,
       );
     }
     before += size(b);
@@ -220,8 +233,11 @@ async function saveAudio(manifest: Manifest, lang: ContentLanguage, signal: Abor
   }
 }
 
-/** Starts or resumes the saved plan. Files already on the device are skipped. */
-export async function startOfflineDownload(plan: OfflinePlan) {
+/**
+ * Starts or resumes the saved plan. Files already on the device are skipped.
+ * `background` is a launch-time resume the reader didn't ask for just now: fewer requests at once.
+ */
+export async function startOfflineDownload(plan: OfflinePlan, { background = false } = {}) {
   if (!supportsOffline() || state.kind === "running") return;
   write(PLAN_KEY, JSON.stringify(plan));
   write(PAUSED_KEY, null);
@@ -238,10 +254,12 @@ export async function startOfflineDownload(plan: OfflinePlan) {
       setOfflineState(plan); // offline launch: report what's already saved
       return;
     }
-    if (read(TEXT_KEY) !== textVersion(manifest)) await saveText(manifest, signal);
+    const parallel = background ? BACKGROUND_PARALLEL : PARALLEL;
+    if (read(TEXT_KEY) !== textVersion(manifest)) await saveText(manifest, signal, parallel);
     if (plan.audio && AUDIO_BASE) {
       stage = "audio";
-      await saveAudio(manifest, plan.audio, signal);
+      // undefined keeps audio.ts's own per-book default for a download the reader just tapped
+      await saveAudio(manifest, plan.audio, signal, background ? BACKGROUND_PARALLEL : undefined);
     }
     signal.throwIfAborted();
     write(COMPLETE_KEY, JSON.stringify(plan));
@@ -292,5 +310,30 @@ export function resumeOfflineDownload() {
       setState({ kind: "paused", stage: isTextSaved() ? "audio" : "text" });
     return;
   }
-  void startOfflineDownload(plan);
+  void startOfflineDownload(plan, { background: true });
+}
+
+/**
+ * Runs `resumeOfflineDownload` once the first screen has had RESUME_DELAY_MS to load and the
+ * main thread is idle. Returns a cancel function.
+ */
+export function scheduleOfflineResume(): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let idle: number | undefined;
+  const run = () => {
+    timer = setTimeout(() => {
+      if (typeof window.requestIdleCallback === "function") {
+        idle = window.requestIdleCallback(() => resumeOfflineDownload(), { timeout: 5_000 });
+      } else {
+        resumeOfflineDownload(); // iOS WebView has no requestIdleCallback
+      }
+    }, RESUME_DELAY_MS);
+  };
+  if (document.readyState === "complete") run();
+  else window.addEventListener("load", run, { once: true });
+  return () => {
+    window.removeEventListener("load", run);
+    if (timer !== undefined) clearTimeout(timer);
+    if (idle !== undefined) window.cancelIdleCallback?.(idle);
+  };
 }
