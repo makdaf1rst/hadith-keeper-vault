@@ -23,6 +23,7 @@ import { WelcomeTour } from "../components/WelcomeTour";
 import { OfflinePrompt } from "../components/OfflineLibrary";
 import { GetTheAppPrompt } from "../components/GetTheApp";
 import { registerServiceWorker } from "../lib/register-sw";
+import { registerNativeBackButton } from "../lib/native-back";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -155,10 +156,13 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
 
   useEffect(() => {
     registerServiceWorker();
   }, []);
+
+  useEffect(() => registerNativeBackButton(() => router.history.back()), [router]);
 
   return (
     <QueryClientProvider client={queryClient}>
