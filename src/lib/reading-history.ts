@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { recordPracticeHadith } from "@/lib/practice";
+
 /**
  * Device-local reading history (localStorage only — never sent to the backend).
  * Stores only the hadith number plus display labels for the hierarchy.
@@ -41,9 +43,11 @@ function save(list: HistoryEntry[]) {
   }
 }
 
+/** Every hadith opened or heard passes through here, so it also feeds the daily portion. */
 export function recordHistory(entry: Omit<HistoryEntry, "viewedAt">) {
   const rest = readHistory().filter((item) => item.number !== entry.number);
   save([{ ...entry, viewedAt: Date.now() }, ...rest]);
+  recordPracticeHadith(entry.number, labelNumber(entry.bookTitle));
 }
 
 export function clearHistory() {

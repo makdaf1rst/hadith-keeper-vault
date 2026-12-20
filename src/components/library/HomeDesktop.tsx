@@ -20,12 +20,14 @@ import type { ReactNode } from "react";
 
 import { AboutLibrary } from "@/components/library/AboutLibrary";
 import { playHadith, usePlayer } from "@/components/library/AudioDock";
+import { BookProgressLine, PracticeRow } from "@/components/library/PracticeBlock";
 import { AUDIO_BASE } from "@/lib/audio";
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import { cleanArabicBookTitle, cleanNumberedTitle } from "@/lib/display-titles";
 import { useLanguage } from "@/lib/language";
 import { fetchBooks, fetchLibraryStats } from "@/lib/library-api";
 import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
+import { usePractice } from "@/lib/practice";
 import { labelNumber, useReadingHistory } from "@/lib/reading-history";
 
 const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -279,7 +281,7 @@ export function ContinueBlock({ bn }: { bn: boolean }) {
             </ul>
           </div>
         ) : null}
-        {/* step 6 (handoff decision 4): the gentle streak row goes here, last in this block */}
+        <PracticeRow bn={bn} />
       </div>
     </section>
   );
@@ -323,6 +325,7 @@ export function BooksHeading({
 export function BookGrid({ bn }: { bn: boolean }) {
   const books = useQuery({ queryKey: ["books"], queryFn: fetchBooks });
   const history = useReadingHistory();
+  const practice = usePractice();
   const [desc, setDesc] = useState(false);
   const list = desc ? [...(books.data ?? [])].reverse() : (books.data ?? []);
   const digits = (n: number) => (bn ? toBengaliDigits(n) : String(n));
@@ -403,6 +406,7 @@ export function BookGrid({ bn }: { bn: boolean }) {
                           : `Reading · hadith ${latest.number.toLocaleString("en-US")}`}
                       </span>
                     ) : null}
+                    <BookProgressLine practice={practice} book={book.book_number} bn={bn} />
                   </span>
                 </span>
                 {book.title_ar ? (

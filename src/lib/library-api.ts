@@ -1077,6 +1077,17 @@ async function legacySearchHeadings(query: string): Promise<HeadingHit[]> {
   return hits;
 }
 
+/** Hadiths per book and in all, from the index every hadith page already loads. */
+export async function fetchHadithCounts(): Promise<{
+  perBook: Record<number, number>;
+  all: number;
+}> {
+  const index = await loadHadithIndex();
+  const perBook: Record<number, number> = {};
+  for (const entry of index) perBook[entry.b] = (perBook[entry.b] ?? 0) + 1;
+  return { perBook, all: index.length };
+}
+
 export async function fetchLibraryStats() {
   const stats = await loadStats();
   return {

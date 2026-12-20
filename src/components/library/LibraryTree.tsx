@@ -30,6 +30,8 @@ import {
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import { getBengaliBookIntro } from "@/lib/bengali-book-intros";
 import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
+import { BookProgressLine } from "@/components/library/PracticeBlock";
+import { usePractice, type Practice } from "@/lib/practice";
 import { labelNumber, useReadingHistory } from "@/lib/reading-history";
 import { cn } from "@/lib/utils";
 
@@ -215,12 +217,14 @@ function BookNode({
   open,
   onToggle,
   reading,
+  practice,
 }: {
   book: BookRow;
   open: boolean;
   onToggle: () => void;
   /** last-read hadith when this is the book being read */
   reading: number | null;
+  practice: Practice | null;
 }) {
   const t = useInterfaceText();
   const { contentLanguage } = useLanguage();
@@ -277,6 +281,7 @@ function BookNode({
                   : `Reading · hadith ${reading.toLocaleString("en-US")}`}
               </span>
             ) : null}
+            <BookProgressLine practice={practice} book={book.book_number} bn={bn} />
           </span>
         </span>
         {book.title_ar ? (
@@ -382,6 +387,7 @@ export function LibraryTree({
   const t = useInterfaceText();
   const { data, isLoading, error } = useQuery({ queryKey: ["books"], queryFn: fetchBooks });
   const latest = useReadingHistory()[0];
+  const practice = usePractice();
   const currentBook = labelNumber(latest?.bookTitle);
 
   if (isLoading) return <p className="px-2 py-3 text-sm text-muted-foreground">{t.loadingBooks}</p>;
@@ -403,6 +409,7 @@ export function LibraryTree({
           open={book.id === selectedBookId}
           onToggle={() => onSelectBook(book.id === selectedBookId ? null : book)}
           reading={book.book_number === currentBook ? (latest?.number ?? null) : null}
+          practice={practice}
         />
       ))}
     </ol>

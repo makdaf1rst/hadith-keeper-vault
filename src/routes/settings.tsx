@@ -3,6 +3,10 @@ import { Check, ChevronRight, ExternalLink, Share2 } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AboutLibrary } from "@/components/library/AboutLibrary";
+import { PracticeFraming } from "@/components/library/PracticeBlock";
+import { Switch } from "@/components/ui/switch";
+import { toBengaliDigits } from "@/lib/normalize";
+import { PORTIONS, updatePractice, usePractice, withPortion } from "@/lib/practice";
 import { useInterfaceText, useLanguage } from "@/lib/language";
 import { BOOKS_USED_URL, NARRATORS_URL, shareApp } from "@/lib/links";
 import { THEMES, useTheme, type Theme } from "@/lib/theme";
@@ -144,6 +148,58 @@ function ThemePicker({ bn }: { bn: boolean }) {
   );
 }
 
+function PracticeSettings({ bn }: { bn: boolean }) {
+  const practice = usePractice();
+  if (!practice) return null;
+  const d = (n: number) => (bn ? toBengaliDigits(n) : String(n));
+  return (
+    <>
+      <div className="flex items-center justify-between gap-4 border-b border-rule py-3">
+        <label htmlFor="practice-on" className="min-w-0">
+          <span className="block text-[15.5px] text-foreground">
+            {bn ? "দৈনিক পাঠের ক্যালেন্ডার" : "Daily reading calendar"}
+          </span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+            {bn
+              ? "হোম পেজে একটি শান্ত ক্যালেন্ডার। শুধু এই ডিভাইসে থাকে, বুকমার্ক ব্যাকআপে যায়।"
+              : "A quiet calendar on the home page. Kept on this device and in your bookmark backup."}
+          </span>
+        </label>
+        <Switch
+          id="practice-on"
+          checked={practice.on}
+          onCheckedChange={(on) => updatePractice((current) => ({ ...current, on }))}
+          className="h-7 w-12 [&>span]:size-6 [&>span]:data-[state=checked]:translate-x-5"
+        />
+      </div>
+      {practice.on ? (
+        <div className="border-b border-rule py-3.5">
+          <p className="text-[15.5px] text-foreground">{bn ? "প্রতিদিনের অংশ" : "Daily portion"}</p>
+          <div className="mt-2.5">
+            <Segmented
+              label={bn ? "প্রতিদিনের অংশ" : "Daily portion"}
+              value={practice.portion}
+              onChange={(portion) => updatePractice((current) => withPortion(current, portion))}
+              options={PORTIONS.map((portion) => ({
+                value: portion,
+                label:
+                  portion === "10m"
+                    ? bn
+                      ? "১০ মিনিট"
+                      : "10 min"
+                    : bn
+                      ? `${d(Number(portion))}টি হাদীস`
+                      : `${portion} ${portion === "1" ? "hadith" : "hadiths"}`,
+              }))}
+            />
+          </div>
+          <PracticeFraming bn={bn} className="mt-3" />
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 function SettingsPage() {
   const t = useInterfaceText();
   const { interfaceLanguage, contentLanguage, setInterfaceLanguage } = useLanguage();
@@ -175,6 +231,10 @@ function SettingsPage() {
             />
           </div>
         </div>
+      </Group>
+
+      <Group title={bn ? "দৈনিক পাঠ" : "Daily reading"} bare>
+        <PracticeSettings bn={bn} />
       </Group>
 
       <Group title={bn ? "অফলাইন লাইব্রেরি" : "Offline library"} bare>

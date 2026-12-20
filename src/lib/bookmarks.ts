@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { mergePractice, readPractice, updatePractice, type Practice } from "@/lib/practice";
+
 export type Bookmark = {
   number: number;
   bookTitle?: string | null;
@@ -13,6 +15,8 @@ export type BookmarkBackup = {
   version: 1;
   exportedAt: string;
   bookmarks: Bookmark[];
+  /** the daily-reading record; older backups have none */
+  practice?: Practice;
 };
 
 const STORAGE_KEY = "jami-al-kamil-bookmarks-v1";
@@ -101,6 +105,7 @@ export function useBookmarks() {
       version: 1,
       exportedAt: new Date().toISOString(),
       bookmarks,
+      practice: readPractice(),
     };
   }
 
@@ -125,6 +130,7 @@ export function useBookmarks() {
     const merged = mergeBookmarks(bookmarks, incoming);
     setBookmarks(merged);
     writeLocalBookmarks(merged);
+    if (backup.practice) updatePractice((local) => mergePractice(local, backup.practice));
 
     return {
       imported: incoming.length,

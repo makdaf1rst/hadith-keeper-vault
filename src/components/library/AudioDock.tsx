@@ -36,6 +36,7 @@ import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import { cleanNumberedTitle } from "@/lib/display-titles";
 import type { ContentLanguage } from "@/lib/language";
 import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
+import { recordPracticeListening } from "@/lib/practice";
 import { recordHadithHistory } from "@/lib/record-hadith";
 import { labelNumber, useReadingHistory } from "@/lib/reading-history";
 
@@ -139,6 +140,7 @@ export function AudioDock() {
   const gap = useRef<number | undefined>(undefined);
   const skips = useRef(0);
   const followed = useRef<string | null>(null);
+  const heard = useRef({ at: 0, pending: 0 });
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -236,7 +238,15 @@ export function AudioDock() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [track]);
 
+  function flushHeard() {
+    const whole = Math.floor(heard.current.pending);
+    if (whole < 1) return;
+    heard.current.pending -= whole;
+    recordPracticeListening(whole);
+  }
+
   function onEnded() {
+    flushHeard();
     gap.current = window.setTimeout(() => void step(1), GAP_MS);
   }
 
@@ -320,14 +330,25 @@ export function AudioDock() {
           window.clearTimeout(gap.current);
           set({ paused: false });
         }}
-        onPause={() => set({ paused: true })}
+        onPause={() => {
+          set({ paused: true });
+          flushHeard();
+        }}
         onPlaying={() => {
           skips.current = 0;
           // chapter and book intro clips carry the first hadith's number but are not that hadith
           const t = state.track;
           if (t && !t.chapter && !t.book) void recordHadithHistory(t.n).catch(() => {});
         }}
-        onTimeUpdate={(e) => setTime(e.currentTarget.currentTime)}
+        onTimeUpdate={(e) => {
+          const now = e.currentTarget.currentTime;
+          const step = now - heard.current.at;
+          heard.current.at = now;
+          // a seek or a new clip jumps the clock; only steady playback counts as listening
+          if (step > 0 && step < 2) heard.current.pending += step;
+          if (heard.current.pending >= 15) flushHeard();
+          setTime(now);
+        }}
         onDurationChange={(e) => {
           const d = e.currentTarget.duration;
           setDuration(Number.isFinite(d) ? d : 0);
