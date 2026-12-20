@@ -1,10 +1,9 @@
-import { Download, Loader2, Pause, Trash2 } from "lucide-react";
+import { Download, Loader2, Pause, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { WELCOME_CLOSED_EVENT } from "@/components/WelcomeTour";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { AUDIO_BASE } from "@/lib/audio";
 import { useLanguage, type ContentLanguage } from "@/lib/language";
 import { toBengaliDigits } from "@/lib/normalize";
@@ -45,8 +44,10 @@ function useSizes(enabled: boolean) {
 }
 
 /**
- * Mounted once in the root layout. Picks up an unfinished download on launch, shows the
- * first-launch choice in the app (after the welcome tour), and toasts when a download ends.
+ * Mounted once in the root layout. Picks up an unfinished download once the first screen has
+ * loaded, shows the first-launch choice in the app (after the welcome tour) as a small card that
+ * leaves the page readable, and toasts when a download ends. Nothing is chosen for the reader:
+ * text only is the suggested option, and audio (gigabytes) is only ever an explicit tap.
  */
 export function OfflinePrompt() {
   const { interfaceLanguage, contentLanguage } = useLanguage();
@@ -113,43 +114,56 @@ export function OfflinePrompt() {
     );
   };
 
+  if (!open) return null;
+
+  // Not a dialog: the card sits above the tab bar and the page behind it stays readable and usable.
   return (
-    <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : choose(null))}>
-      <DialogContent className="max-w-sm rounded-2xl font-sans">
-        <div className="flex flex-col items-center gap-3 pt-2 text-center">
-          <span className="flex size-14 items-center justify-center rounded-full bg-accent text-primary">
-            <Download className="size-7" aria-hidden />
-          </span>
-          <DialogTitle className="text-xl">
-            {bn ? "অফলাইনে পড়ুন ও শুনুন" : "Read and listen offline"}
-          </DialogTitle>
-          <DialogDescription className="text-base leading-relaxed">
+    <section
+      aria-labelledby="offline-prompt-title"
+      className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-2xl border bg-background p-4 font-sans shadow-lg"
+    >
+      <div className="flex items-start gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-primary">
+          <Download className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 id="offline-prompt-title" className="text-base font-semibold">
+            {bn ? "অফলাইনে পড়ুন" : "Read offline"}
+          </h2>
+          <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
             {bn
-              ? "পুরো লাইব্রেরি এই ডিভাইসে সংরক্ষণ করে রাখুন, যাতে ভ্রমণে বা দুর্বল নেটওয়ার্কেও পড়া, খোঁজা ও শোনা যায়। ডাউনলোডে কিছুটা সময় লাগে, তাই অ্যাপ খোলা রাখুন; থেমে গেলে পরের বার যেখানে থেমেছিল সেখান থেকে চলবে।"
-              : "Save the whole library to this device, so you can read, search, and listen on a flight, a trip, or anywhere the signal is weak. It takes a while, so keep the app open. If it stops, it picks up where it left off next time."}
-          </DialogDescription>
+              ? "লাইব্রেরি এই ডিভাইসে রাখুন, যাতে দুর্বল নেটওয়ার্কেও পড়া ও খোঁজা যায়। অডিও পরে সেটিংস থেকেও যোগ করা যায়।"
+              : "Keep the library on this device to read and search with a weak signal. You can add audio later in Settings."}
+          </p>
         </div>
-        <div className="flex flex-col gap-2">
-          {AUDIO_BASE ? (
-            <Button onClick={() => choose({ audio: contentLanguage })}>
-              <Download />
-              {bn ? "লেখা ও " : "Text and "}
-              {audioName(contentLanguage, bn)}
-              {sizes
-                ? ` (${bn ? "প্রায় " : "about "}${formatSize(sizes.textMb + sizes.audioMb, bn)})`
-                : ""}
-            </Button>
-          ) : null}
-          <Button variant="outline" onClick={() => choose({ audio: null })}>
-            {bn ? "শুধু লেখা" : "Text only"}
-            {sizes ? ` (${bn ? "প্রায় " : "about "}${formatSize(sizes.textMb, bn)})` : ""}
+        <button
+          type="button"
+          onClick={() => choose(null)}
+          aria-label={bn ? "বন্ধ করুন" : "Dismiss"}
+          className="-mr-1 -mt-1 rounded-full p-1.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => choose({ audio: null })}>
+          {bn ? "শুধু লেখা" : "Text only"}
+          {sizes ? ` (${bn ? "প্রায় " : "about "}${formatSize(sizes.textMb, bn)})` : ""}
+        </Button>
+        {AUDIO_BASE ? (
+          <Button size="sm" variant="outline" onClick={() => choose({ audio: contentLanguage })}>
+            {bn ? "লেখা ও " : "Text and "}
+            {audioName(contentLanguage, bn)}
+            {sizes
+              ? ` (${bn ? "প্রায় " : "about "}${formatSize(sizes.textMb + sizes.audioMb, bn)})`
+              : ""}
           </Button>
-          <Button variant="ghost" onClick={() => choose(null)}>
-            {bn ? "এখন নয় (পরে সেটিংস থেকে)" : "Not now (you can do it in Settings)"}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+        ) : null}
+        <Button size="sm" variant="ghost" onClick={() => choose(null)}>
+          {bn ? "এখন নয়" : "Not now"}
+        </Button>
+      </div>
+    </section>
   );
 }
 
