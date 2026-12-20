@@ -233,6 +233,14 @@
     0 2px 8px -2px var(--glass-shadow);
 }
 
+/* The open-book mark as a mask, so it takes the theme's brand ink instead of staying dark on dark */
+@utility brand-mark {
+  display: block;
+  background-color: var(--brand);
+  -webkit-mask: url("/jami-mark.png") center / contain no-repeat;
+  mask: url("/jami-mark.png") center / contain no-repeat;
+}
+
 /* Scholarly text rendering. Never clamp or truncate hadith content. */
 @utility arabic-text {
   font-family: var(--font-arabic);
