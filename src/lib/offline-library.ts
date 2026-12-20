@@ -37,7 +37,8 @@ const HASH_HEADER = "x-jk-hash";
 // file list of the last completed save, so a later save can delete what a new build dropped
 const SAVED_LIST = "/__offline-saved-files.json";
 
-export type OfflinePlan = { audio: ContentLanguage | null };
+/** `text: "bn"` also saves the Bangla search index; older saved plans have no `text`. */
+export type OfflinePlan = { text?: ContentLanguage; audio: ContentLanguage | null };
 
 type Manifest = {
   version: string;
@@ -106,8 +107,8 @@ export function getPlan(): OfflinePlan | null {
   }
 }
 
-// The Bangla search index (~23 MB) is saved only for readers whose content language is Bangla.
-const wantsBanglaSearch = () => read(CONTENT_KEY) === "bn";
+// The Bangla search index (~23 MB) is saved only for a Bengali-text plan or a Bangla reader.
+const wantsBanglaSearch = () => getPlan()?.text === "bn" || read(CONTENT_KEY) === "bn";
 const bnSearchFiles = (manifest: Manifest) =>
   wantsBanglaSearch() ? (manifest.text.bnSearch?.files ?? []) : [];
 // saved-text marker: a reader switching to or from Bangla gets the index added or dropped
@@ -134,10 +135,8 @@ export async function estimateSizes() {
   const hadiths = manifest.audio.books.reduce((sum, b) => sum + b.numbers.length, 0);
   const chapters = manifest.audio.books.reduce((sum, b) => sum + b.chapters.length, 0);
   return {
-    textMb: Math.ceil(
-      (manifest.text.bytes + (wantsBanglaSearch() ? (manifest.text.bnSearch?.bytes ?? 0) : 0)) /
-        1e6,
-    ),
+    textMb: Math.ceil(manifest.text.bytes / 1e6),
+    bnSearchMb: Math.ceil((manifest.text.bnSearch?.bytes ?? 0) / 1e6),
     audioMb: AUDIO_BASE ? Math.ceil(hadiths * MB_PER_HADITH + chapters * MB_PER_CHAPTER) : 0,
   };
 }

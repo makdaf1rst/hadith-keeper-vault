@@ -22,7 +22,7 @@ import {
   type OfflinePlan,
 } from "@/lib/offline-library";
 
-type Sizes = { textMb: number; audioMb: number };
+type Sizes = { textMb: number; bnSearchMb: number; audioMb: number };
 
 function formatSize(mb: number, bn: boolean) {
   const text = mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`;
@@ -31,6 +31,41 @@ function formatSize(mb: number, bn: boolean) {
 
 const audioName = (lang: ContentLanguage, bn: boolean) =>
   lang === "bn" ? (bn ? "বাংলা অডিও" : "Bengali audio") : bn ? "ইংরেজি অডিও" : "English audio";
+
+const textName = (lang: ContentLanguage | undefined, bn: boolean) =>
+  lang === "bn" ? (bn ? "বাংলা লেখা" : "Bengali text") : bn ? "লেখা" : "Text";
+
+/** The four save options, the reader's own language first. None is emphasised over another. */
+function offlineChoices(first: ContentLanguage, bn: boolean, sizes: Sizes | null) {
+  const langs: ContentLanguage[] = first === "bn" ? ["bn", "en"] : ["en", "bn"];
+  return langs.flatMap((lang) => {
+    const textMb = (sizes?.textMb ?? 0) + (lang === "bn" ? (sizes?.bnSearchMb ?? 0) : 0);
+    const textOnly = lang === "bn" ? textName("bn", bn) : bn ? "শুধু লেখা" : "Text only";
+    const withAudio =
+      lang === "bn"
+        ? bn
+          ? "বাংলা লেখা ও অডিও"
+          : "Bengali text and audio"
+        : bn
+          ? "লেখা ও ইংরেজি অডিও"
+          : "Text and English audio";
+    const choices: { plan: OfflinePlan; label: string; mb: number }[] = [
+      { plan: { text: lang, audio: null }, label: textOnly, mb: textMb },
+    ];
+    if (AUDIO_BASE) {
+      choices.push({
+        plan: { text: lang, audio: lang },
+        label: withAudio,
+        mb: textMb + (sizes?.audioMb ?? 0),
+      });
+    }
+    return choices.map((c) => ({
+      ...c,
+      key: `${lang}-${c.plan.audio ?? "text"}`,
+      size: sizes ? `${bn ? "প্রায় " : "about "}${formatSize(c.mb, bn)}` : "",
+    }));
+  });
+}
 
 function useSizes(enabled: boolean) {
   const [sizes, setSizes] = useState<Sizes | null>(null);
@@ -47,7 +82,7 @@ function useSizes(enabled: boolean) {
  * Mounted once in the root layout. Picks up an unfinished download once the first screen has
  * loaded, shows the first-launch choice in the app (after the welcome tour) as a small card that
  * leaves the page readable, and toasts when a download ends. Nothing is chosen for the reader:
- * text only is the suggested option, and audio (gigabytes) is only ever an explicit tap.
+ * text and audio in either language are equal choices, and audio (gigabytes) is only ever a tap.
  */
 export function OfflinePrompt() {
   const { interfaceLanguage, contentLanguage } = useLanguage();
@@ -64,7 +99,11 @@ export function OfflinePrompt() {
     window.addEventListener("online", onOnline);
 
     const maybeShow = () => {
-      if (document.documentElement.classList.contains("app") && !wasPrompted() && !getPlan()?.audio) {
+      if (
+        document.documentElement.classList.contains("app") &&
+        !wasPrompted() &&
+        !getPlan()?.audio
+      ) {
         setOpen(true);
       }
     };
@@ -145,21 +184,20 @@ export function OfflinePrompt() {
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => choose({ audio: null })}>
-          {bn ? "শুধু লেখা" : "Text only"}
-          {sizes ? ` (${bn ? "প্রায় " : "about "}${formatSize(sizes.textMb, bn)})` : ""}
-        </Button>
-        {AUDIO_BASE ? (
-          <Button size="sm" variant="outline" onClick={() => choose({ audio: contentLanguage })}>
-            {bn ? "লেখা ও " : "Text and "}
-            {audioName(contentLanguage, bn)}
-            {sizes
-              ? ` (${bn ? "প্রায় " : "about "}${formatSize(sizes.textMb + sizes.audioMb, bn)})`
-              : ""}
+      <div className="mt-3 flex flex-col gap-2">
+        {offlineChoices(contentLanguage, bn, sizes).map((c) => (
+          <Button
+            key={c.key}
+            size="sm"
+            variant="outline"
+            className="justify-between"
+            onClick={() => choose(c.plan)}
+          >
+            <span>{c.label}</span>
+            <span className="font-normal text-muted-foreground">{c.size}</span>
           </Button>
-        ) : null}
-        <Button size="sm" variant="ghost" onClick={() => choose(null)}>
+        ))}
+        <Button size="sm" variant="ghost" className="self-start" onClick={() => choose(null)}>
           {bn ? "এখন নয়" : "Not now"}
         </Button>
       </div>
@@ -191,31 +229,22 @@ export function OfflineLibrarySettings() {
   }
 
   const n = (value: number) => (bn ? toBengaliDigits(String(value)) : String(value));
-  const size = (mb: number) =>
-    sizes ? ` (${bn ? "প্রায় " : "about "}${formatSize(mb, bn)})` : "";
-  const audioLangs: ContentLanguage[] = contentLanguage === "bn" ? ["bn", "en"] : ["en", "bn"];
-
   const startButtons = (
     <div className="flex flex-col gap-2">
-      {AUDIO_BASE
-        ? audioLangs.map((lang) => (
-            <Button
-              key={lang}
-              variant="outline"
-              onClick={() => void startOfflineDownload({ audio: lang })}
-            >
-              <Download />
-              {bn ? "লেখা ও " : "Text and "}
-              {audioName(lang, bn)}
-              {size((sizes?.textMb ?? 0) + (sizes?.audioMb ?? 0))}
-            </Button>
-          ))
-        : null}
-      <Button variant="outline" onClick={() => void startOfflineDownload({ audio: null })}>
-        <Download />
-        {bn ? "শুধু লেখা" : "Text only"}
-        {size(sizes?.textMb ?? 0)}
-      </Button>
+      {offlineChoices(contentLanguage, bn, sizes).map((c) => (
+        <Button
+          key={c.key}
+          variant="outline"
+          className="justify-between"
+          onClick={() => void startOfflineDownload(c.plan)}
+        >
+          <span className="flex items-center gap-2">
+            <Download />
+            {c.label}
+          </span>
+          <span className="font-normal text-muted-foreground">{c.size}</span>
+        </Button>
+      ))}
     </div>
   );
 
@@ -251,8 +280,8 @@ export function OfflineLibrarySettings() {
     const status =
       state.kind === "done"
         ? bn
-          ? `সংরক্ষিত: লেখা${plan.audio ? ` ও ${audioName(plan.audio, true)}` : ""}। ইন্টারনেট ছাড়াও কাজ করবে।`
-          : `Saved: text${plan.audio ? ` and ${audioName(plan.audio, false)}` : ""}. Works without internet.`
+          ? `সংরক্ষিত: ${textName(plan.text, true)}${plan.audio ? ` ও ${audioName(plan.audio, true)}` : ""}। ইন্টারনেট ছাড়াও কাজ করবে।`
+          : `Saved: ${plan.text === "bn" ? "Bengali text" : "text"}${plan.audio ? ` and ${audioName(plan.audio, false)}` : ""}. Works without internet.`
         : state.kind === "error"
           ? state.message
           : state.kind === "paused"
