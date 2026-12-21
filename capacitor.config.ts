@@ -8,6 +8,9 @@ const config: CapacitorConfig = {
     url: "https://jami-al-kamil.com",
     cleartext: false,
   },
+  plugins: {
+    LocalNotifications: { smallIcon: "ic_stat_jami" },
+  },
   ios: {
     // iOS only runs service workers (offline reading, saved audio) in an app's WebView for
     // App-Bound Domains. The list lives in ios/App/App/Info.plist under WKAppBoundDomains.

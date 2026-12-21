@@ -24,6 +24,8 @@ import { OfflinePrompt } from "../components/OfflineLibrary";
 import { GetTheAppPrompt } from "../components/GetTheApp";
 import { registerServiceWorker } from "../lib/register-sw";
 import { registerNativeBackButton } from "../lib/native-back";
+import { initializeNativeBridge } from "../lib/native-bridge";
+import { initializeDailyNotifications } from "../lib/daily-notifications";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
 function NotFoundComponent() {
@@ -170,6 +172,12 @@ function RootComponent() {
   }, []);
 
   useEffect(() => registerNativeBackButton(() => router.history.back()), [router]);
+
+  useEffect(() => initializeNativeBridge(router), [router]);
+
+  useEffect(() => {
+    void initializeDailyNotifications(router);
+  }, [router]);
 
   return (
     <QueryClientProvider client={queryClient}>
