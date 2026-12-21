@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { fetchHadithCounts } from "@/lib/library-api";
 import { toBengaliDigits } from "@/lib/normalize";
+import { syncNativeWidgets } from "@/lib/native-bridge";
 
 /**
  * Gentle daily reading (owner decision 4 in handoffs/jami-ui-refresh.md): a small daily portion,
@@ -263,6 +264,7 @@ export function updatePractice(change: (p: Practice) => Practice) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(after));
     window.dispatchEvent(new Event(EVENT));
+    void syncNativeWidgets();
   } catch {
     // storage unavailable (private mode / quota): the practice record is optional
   }

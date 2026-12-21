@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, ChevronRight, ExternalLink, Share2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { AboutLibrary } from "@/components/library/AboutLibrary";
 import { PracticeFraming } from "@/components/library/PracticeBlock";
@@ -12,6 +12,11 @@ import { BOOKS_USED_URL, NARRATORS_URL, shareApp } from "@/lib/links";
 import { THEMES, useTheme, type Theme } from "@/lib/theme";
 import { SHOW_WELCOME_EVENT } from "@/components/WelcomeTour";
 import { OfflineLibrarySettings } from "@/components/OfflineLibrary";
+import {
+  dailyNotificationSettings,
+  hasDailyNotifications,
+  setDailyNotifications,
+} from "@/lib/daily-notifications";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings — Al-Jāmiʿ al-Kāmil" }] }),
@@ -200,6 +205,78 @@ function PracticeSettings({ bn }: { bn: boolean }) {
   );
 }
 
+function ReminderSettings({ bn }: { bn: boolean }) {
+  const initial = dailyNotificationSettings();
+  const [available, setAvailable] = useState(false);
+  const [enabled, setEnabled] = useState(initial.enabled);
+  const [time, setTime] = useState(initial.time);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => setAvailable(hasDailyNotifications()), []);
+
+  async function update(enabledNext: boolean, timeNext = time) {
+    setMessage("");
+    try {
+      const result = await setDailyNotifications(enabledNext, timeNext);
+      if (!result.ok) {
+        setEnabled(false);
+        setMessage(
+          bn ? "নোটিফিকেশনের অনুমতি দেওয়া হয়নি।" : "Notification permission was denied.",
+        );
+        return;
+      }
+      setEnabled(enabledNext);
+    } catch {
+      setEnabled(false);
+      setMessage(bn ? "রিমাইন্ডার সেট করা যায়নি।" : "Could not schedule the reminder.");
+    }
+  }
+
+  if (!available) return null;
+  return (
+    <div className="border-b border-rule py-3">
+      <div className="flex min-h-11 items-center justify-between gap-4">
+        <label htmlFor="daily-reminder" className="min-w-0">
+          <span className="block text-[15.5px] text-foreground">
+            {bn ? "দৈনিক পাঠের রিমাইন্ডার" : "Daily reading reminder"}
+          </span>
+          <span
+            id="daily-reminder-note"
+            className="mt-0.5 block text-[13px] leading-snug text-ink-3"
+          >
+            {bn ? "আজকের জন্য কয়েকটি হাদিস" : "A few hadiths for today"}
+          </span>
+        </label>
+        <Switch
+          id="daily-reminder"
+          aria-describedby="daily-reminder-note"
+          checked={enabled}
+          onCheckedChange={(on) => void update(on)}
+          className="h-7 w-12 [&>span]:size-6 [&>span]:data-[state=checked]:translate-x-5"
+        />
+      </div>
+      <label className="mt-3 flex min-h-11 items-center justify-between gap-4 border-t border-rule pt-3 text-[15.5px] text-foreground">
+        <span>{bn ? "সময়" : "Time"}</span>
+        <input
+          type="time"
+          value={time}
+          onChange={(event) => {
+            const value = event.target.value;
+            setTime(value);
+            if (enabled) void update(true, value);
+          }}
+          className={`min-h-11 rounded-lg border border-rule-strong bg-paper-2 px-3 text-foreground ${focusRing}`}
+        />
+      </label>
+      {message ? (
+        <p role="status" className="mt-2 text-sm text-destructive">
+          {message}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function SettingsPage() {
   const t = useInterfaceText();
   const { interfaceLanguage, contentLanguage, setInterfaceLanguage } = useLanguage();
@@ -235,6 +312,7 @@ function SettingsPage() {
 
       <Group title={bn ? "দৈনিক পাঠ" : "Daily reading"} bare>
         <PracticeSettings bn={bn} />
+        <ReminderSettings bn={bn} />
       </Group>
 
       <Group title={bn ? "অফলাইন লাইব্রেরি" : "Offline library"} bare>

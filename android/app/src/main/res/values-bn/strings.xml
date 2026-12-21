@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_daily_name">আজকের হাদিস</string>
+    <string name="widget_daily_description">প্রতিদিন আল-জামি‘ আল-কামিল থেকে একটি হাদিস।</string>
+    <string name="widget_continue_name">পড়া চালিয়ে যান</string>
+    <string name="widget_continue_description">সর্বশেষ খোলা হাদিসে ফিরে যান।</string>
+    <string name="widget_today_name">আজকের পাঠ</string>
+    <string name="widget_today_description">আজকের অংশ এবং এই মাসের পাঠের দিন।</string>
+</resources>

@@ -4,4 +4,10 @@
     <string name="title_activity_main">Jāmiʿ al-Kāmil</string>
     <string name="package_name">com.jamialkamil.app</string>
     <string name="custom_url_scheme">com.jamialkamil.app</string>
+    <string name="widget_daily_name">Hadith of the day</string>
+    <string name="widget_daily_description">A hadith from Jāmiʿ al-Kāmil each day.</string>
+    <string name="widget_continue_name">Continue reading</string>
+    <string name="widget_continue_description">Return to the last hadith you opened.</string>
+    <string name="widget_today_name">Today’s reading</string>
+    <string name="widget_today_description">Your daily portion and reading days this month.</string>
 </resources>

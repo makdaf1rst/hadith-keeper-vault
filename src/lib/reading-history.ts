@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { recordPracticeHadith } from "@/lib/practice";
+import { syncNativeWidgets } from "@/lib/native-bridge";
 
 /**
  * Device-local reading history (localStorage only — never sent to the backend).
@@ -38,6 +39,7 @@ function save(list: HistoryEntry[]) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(list.slice(0, LIMIT)));
     window.dispatchEvent(new Event(EVENT));
+    void syncNativeWidgets();
   } catch {
     // storage unavailable (private mode / quota) — history is optional
   }
