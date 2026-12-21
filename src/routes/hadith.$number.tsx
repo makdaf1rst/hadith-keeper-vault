@@ -176,21 +176,18 @@ function HadithPage() {
     queryFn: () => fetchHadithByNumber(hadithNumber),
     enabled: Number.isFinite(hadithNumber),
     initialData: loaderData.hadith,
-    // Server-preloaded content can be old in an iPhone WebView session.
-    // Always check the current chunk after mounting the hadith reader.
-    initialDataUpdatedAt: 0,
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
+    // The route loader has already revalidated this chunk. Resumes are refreshed
+    // below, without making the first reader paint fetch the same chunk again.
+    staleTime: Infinity,
   });
+  const refreshHadith = hadith.refetch;
 
   // iOS can resume a WebView without firing a normal browser focus event.
   // Re-check the hadith when the reader is brought back to the foreground.
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible" && navigator.onLine) {
-        void hadith.refetch();
+        void refreshHadith();
       }
     };
     document.addEventListener("visibilitychange", refresh);
@@ -199,7 +196,7 @@ function HadithPage() {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("pageshow", refresh);
     };
-  }, [hadith.refetch]);
+  }, [refreshHadith]);
 
   const context = useQuery({
     queryKey: ["hadith-context", hadith.data?.id],

@@ -22,6 +22,7 @@ import {
   type HeadingHit,
   type SearchLanguage,
 } from "@/lib/library-api";
+import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import {
   hadithsInRange,
   RANGE_LIMIT,
@@ -61,7 +62,13 @@ function preview(value: string | null, term: string) {
   return (start > 0 ? "… " : "") + slice + (flat.length > start + 260 ? " …" : "");
 }
 
-export function SearchPanel({ initialQuery }: { initialQuery?: string | undefined } = {}) {
+export function SearchPanel({
+  initialQuery,
+  initialBookNumber,
+}: {
+  initialQuery?: string | undefined;
+  initialBookNumber?: number | undefined;
+} = {}) {
   const navigate = useNavigate();
   const t = useInterfaceText();
   const [input, setInput] = useState(initialQuery ?? "");
@@ -121,6 +128,11 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   const rangeOnly = !query.trim() && (from != null || to != null);
 
   const books = useQuery({ queryKey: ["books"], queryFn: fetchBooks });
+  useEffect(() => {
+    if (!initialBookNumber) return;
+    const initialBook = books.data?.find((book) => book.book_number === initialBookNumber);
+    if (initialBook) setBookId(initialBook.id);
+  }, [books.data, initialBookNumber]);
   const collections = useQuery({
     queryKey: ["collections", bookId],
     queryFn: () => fetchCollections(bookId),
@@ -174,8 +186,8 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   });
 
   const headings = useQuery({
-    queryKey: ["heading-search", query],
-    queryFn: () => searchHeadings(query),
+    queryKey: ["heading-search", query, bookId],
+    queryFn: () => searchHeadings(query, bookId === ALL ? null : bookId),
     enabled: !advancedOpen && query.trim().length > 1,
   });
 
@@ -185,6 +197,10 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   }, [query]);
 
   const bookById = useMemo(() => new Map((books.data ?? []).map((b) => [b.id, b])), [books.data]);
+  const bookLabel = (book: NonNullable<typeof books.data>[number]) =>
+    bn
+      ? (getBengaliBookTitle(book.book_number) ?? formatBookTitle(book.book_number, book.title_en))
+      : formatBookTitle(book.book_number, book.title_en ?? book.title_ar);
 
   const filtersActive =
     bookId !== ALL || collectionId !== ALL || chapterId !== ALL || language !== defaultLanguage;
@@ -330,7 +346,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
             <SelectItem value={ALL}>{t.allBooks}</SelectItem>
             {(books.data ?? []).map((book) => (
               <SelectItem key={book.id} value={book.id}>
-                {formatBookTitle(book.book_number, book.title_en ?? book.title_ar)}
+                {bookLabel(book)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -562,9 +578,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
                       {t.hadith} {result.hadith_number}
                     </span>
                     {book ? (
-                      <span className="text-xs text-muted-foreground">
-                        {formatBookTitle(book.book_number, book.title_en ?? book.title_ar)}
-                      </span>
+                      <span className="text-xs text-muted-foreground">{bookLabel(book)}</span>
                     ) : null}
                   </div>
                   {result.arabic_display ? (

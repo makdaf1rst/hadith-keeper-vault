@@ -6,6 +6,7 @@
  */
 import type { ContentLanguage } from "@/lib/language";
 import {
+  fetchAudioNeighbour,
   fetchChapterFirstHadith,
   fetchChapterNeighbours,
   fetchNeighbours,
@@ -49,11 +50,14 @@ export function nextTrack(track: AudioTrack, dir: 1 | -1): AudioTrack | null {
 
 /**
  * The next clip in the pages' reading order, so chapters are read out between hadiths.
- * ponytail: loads the whole book file (up to 14 MB, book 60); a small prebuilt index if that hurts.
+ * The build writes compact 50-hadith neighbour shards, keeping playback off book-sized JSON.
+ * Without them (vite dev) it falls back to the whole book file, up to 14 MB for book 60.
  */
 export async function adjacentTrack(track: AudioTrack, dir: 1 | -1): Promise<AudioTrack | null> {
   const { lang } = track;
   try {
+    const shard = await fetchAudioNeighbour(track, dir).catch(() => undefined);
+    if (shard !== undefined) return shard ? { ...shard, lang, dir } : null;
     const { previous, next } = await (track.chapter
       ? fetchChapterNeighbours(track.chapter, true)
       : fetchNeighbours(track.n, true));
