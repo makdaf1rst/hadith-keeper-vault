@@ -1,6 +1,7 @@
 import { getBookIntroDisplayOverride } from "@/lib/book-intro-overrides";
 import type { Intro } from "@/lib/library-api";
 import { useLanguage } from "@/lib/language";
+import { cn } from "@/lib/utils";
 
 type Props = {
   intro: (Partial<Intro> & { book_number?: number | null }) | null | undefined;
@@ -35,14 +36,10 @@ export function IntroText({ intro, bengaliIntro, label = "Introduction", classNa
   if (!ar && !translation) return null;
 
   return (
-    <section
-      className={"rounded-md border border-border bg-parchment px-4 py-3 " + (className ?? "")}
-    >
-      <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {label}
-      </p>
+    <section className={cn("rounded-md border border-border bg-parchment px-4 py-3", className)}>
+      <p className="mb-2 font-sans text-[13px] text-muted-foreground">{label}</p>
       {ar ? <p className="arabic-text text-foreground">{ar}</p> : null}
-      {ar && translation ? <hr className="my-3 border-border" /> : null}
+      {ar && translation ? <hr className="my-4 border-rule" /> : null}
       {translation ? (
         <div
           lang={contentLanguage === "bn" ? "bn" : "en"}

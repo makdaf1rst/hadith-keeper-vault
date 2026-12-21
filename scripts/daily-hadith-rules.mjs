@@ -2,15 +2,11 @@ export const DAILY_EXCLUSION_RE = /\b(?:sex(?:ual)?|intercourse|menstruat(?:ion|
 
 export const DAILY_THEME_RE = /\b(?:merc\w*|kind\w*|charit\w*|patien\w*|forgiv\w*|believer\w*|best|love\w*|paradise|remembrance|remember\w*|truth\w*|lord|prayer\w*|qur['’ʾ]?[aā]n|neighbou?r\w*|gratitude|grateful|supplicat\w*|intention\w*|character|reward\w*|deeds?|faith|hearts?|brother\w*|good\w*|muslims?|modest\w*|humil\w*|humble|generos\w*|honest\w*|fast(?:s|ing)?|ramadan|knowledge|mosques?|righteous\w*)\b/iu;
 
-// The grade or source line that closes a hadith; each language must carry one.
 export const DAILY_GRADE_EN_RE = /^(?:[ṢS]a[ḥh][īi][ḥh]|Authentic|[ḤH]asan|Good|Agreed upon)\b/iu;
 export const DAILY_GRADE_BN_RE = /^(?:সহীহ|হাসান|মুত্তাফাকুন)/u;
-
-// One quotation that closes the text, opened by a statement attributed to the Prophet ﷺ.
 export const DAILY_SAYING_EN_RE = /^[^“]*(?:Messenger of Allah|Prophet)[^“]*\bsa(?:id|ys?)\b[^“]*“[^“]*”$/iu;
 export const DAILY_SAYING_BN_RE = /^[^“]*(?:রাসূল|রাসুল|নবী)[^“]*বল(?:েছেন|লেন|েন)[^“]*“[^“]*”$/u;
 
-// Read by hand: fragments that need their context, narrow rulings, and rewordings the overlap check missed.
 export const DAILY_EXCLUDED_NUMBERS = new Set([
   527, 687, 1413, 1665, 1789, 1840, 1930, 1981, 2160, 2201, 2250, 2291, 2326, 2347, 3040, 3057, 3069, 3118, 3127,
   3136, 3138, 3222, 3224, 3259, 3720, 3964, 3965, 3969, 3974, 4137, 4246, 4261, 4265, 4278, 4363, 4367, 4412, 4417,

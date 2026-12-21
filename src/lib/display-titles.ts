@@ -24,12 +24,12 @@ export function cleanNumberedTitle(
   const hadLabeledNumber = new RegExp(String.raw`^${label}\s+(?:no\.?\s*)?\d`, "i").test(clean);
   clean = clean.replace(labeledNumber, "");
 
-  // Handles one or more numeric prefixes: "1 — ..." or "1 — 1. ...".
-  clean = clean.replace(new RegExp(String.raw`^(?:\d+${SEPARATOR})+`), "");
+  // Handles one or more numeric prefixes: "1 — ..." or "1 — 1. ..." (Bangla digits too: "১. ...").
+  clean = clean.replace(new RegExp(String.raw`^(?:[\d০-৯]+${SEPARATOR})+`), "");
 
   // Chapter titles commonly retain a redundant "Chapter:" after their number.
   if (kind === "chapter") {
-    clean = clean.replace(/^chapter\s*(?::|[-–—])\s*/i, "");
+    clean = clean.replace(/^(?:chapter|অধ্যায়)\s*(?::|[-–—])\s*/i, "");
     if (hadLabeledNumber) clean = clean.replace(/^chapter\s+/i, "");
   } else {
     clean = clean.replace(/^book\s*(?::|[-–—])\s*/i, "");
@@ -79,4 +79,12 @@ export function orderCollectionChapters<
   }
 
   return [...chapters].sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
+}
+
+/** Arabic book and chapter titles are stored as "١ — كتاب الوحي"; the number is shown on its own. */
+export function cleanArabicBookTitle(title: string | null | undefined): string {
+  return (title ?? "")
+    .trim()
+    .replace(/^[0-9٠-٩]+\s*(?:[-–—.:|])\s*/, "")
+    .trim();
 }

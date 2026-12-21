@@ -33,7 +33,7 @@ type HadithIndexEntry = { n: number; b: number };
 let indexCache: Promise<Map<number, number>> | null = null;
 
 async function loadHadithIndex(): Promise<Map<number, number>> {
-  indexCache ??= fetch("/content/hadith-index.json", { cache: "no-store" })
+  indexCache ??= fetch("/content/hadith-index.json", { cache: "no-cache" })
     .then(async (response) => {
       if (!response.ok) {
         throw new Error(`Failed to load hadith index: ${response.status}`);

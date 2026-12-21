@@ -19,23 +19,23 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed right-[env(safe-area-inset-right)] bottom-0 left-[env(safe-area-inset-left)] z-40 hidden justify-center px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] [.app_&]:flex"
+      className="fixed right-[env(safe-area-inset-right)] bottom-0 left-[env(safe-area-inset-left)] z-40 hidden border-t border-rule bg-background pb-[env(safe-area-inset-bottom)] font-sans [.app_&]:block"
     >
-      <ul className="glass flex w-full max-w-md items-center justify-around rounded-full p-1.5 font-sans">
+      <ul className="mx-auto grid max-w-2xl grid-cols-4 px-2">
         {TABS.map(({ to, icon: Icon, label }) => {
           const active = isActive(to);
           return (
-            <li key={to} className="flex-1">
+            <li key={to}>
               <Link
                 to={to}
                 aria-current={active ? "page" : undefined}
-                className={`flex flex-col items-center gap-0.5 rounded-full py-1.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                className={`flex min-h-14 flex-col items-center justify-center gap-[3px] rounded-md text-[11.5px] leading-none transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                   active
-                    ? "bg-primary/12 text-primary"
-                    : "text-muted-foreground hover:text-foreground"
+                    ? "font-semibold text-primary"
+                    : "font-medium text-muted-foreground hover:text-foreground"
                 }`}
               >
-                <Icon className="size-5" aria-hidden strokeWidth={active ? 2.25 : 1.75} />
+                <Icon className="size-6" aria-hidden strokeWidth={1.6} />
                 {t[label]}
               </Link>
             </li>

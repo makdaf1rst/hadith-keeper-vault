@@ -23,6 +23,9 @@ import { WelcomeTour } from "../components/WelcomeTour";
 import { OfflinePrompt } from "../components/OfflineLibrary";
 import { GetTheAppPrompt } from "../components/GetTheApp";
 import { registerServiceWorker } from "../lib/register-sw";
+import { registerNativeBackButton } from "../lib/native-back";
+import { initializeNativeBridge } from "../lib/native-bridge";
+import { initializeDailyNotifications } from "../lib/daily-notifications";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { isNative } from "../lib/native";
 import { themeInitScript } from "../lib/theme-init";
@@ -87,6 +90,13 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   );
 }
 
+const FONTS_CSS =
+  "https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=Noto+Serif+Bengali:wght@400;500&family=Source+Sans+3:wght@400;500;600&display=swap";
+// A script-inserted stylesheet doesn't hold up first render the way a <link> in the markup does:
+// text paints in the fallback font and swaps when the web fonts arrive (display=swap).
+// React 19 hydration skips head nodes it didn't render, so this tag is left alone.
+const fontsLoaderScript = `(function(){var l=document.createElement("link");l.rel="stylesheet";l.href=${JSON.stringify(FONTS_CSS)};document.head.appendChild(l);})();`;
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -116,10 +126,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: appCss },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400..700;1,400..700&family=Inter:wght@400..700&display=swap",
-      },
+      // fetched early but applied by fontsLoaderScript, so it never blocks first paint
+      { rel: "preload", as: "style", href: FONTS_CSS },
       {
         rel: "icon",
         href: "/favicon.ico?v=book-1",
@@ -145,6 +153,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: fontsLoaderScript }} />
       </head>
       <body>
         {children}
@@ -156,10 +165,19 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
 
   useEffect(() => {
     if (!isNative()) registerServiceWorker();
   }, []);
+
+  useEffect(() => registerNativeBackButton(() => router.history.back()), [router]);
+
+  useEffect(() => initializeNativeBridge(router), [router]);
+
+  useEffect(() => {
+    void initializeDailyNotifications(router);
+  }, [router]);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -167,7 +185,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         {/* app only: bottom padding keeps page content clear of the fixed TabBar */}
         <SiteHeader />
-        <div className="[.app_&]:pb-[calc(5rem+env(safe-area-inset-bottom))]">
+        <div className="[.app_&]:pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
           <Outlet />
         </div>
         <SiteFooter />

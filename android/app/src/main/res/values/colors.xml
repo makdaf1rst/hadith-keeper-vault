@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#F3EEE2</color>
+    <color name="paper_2">#EBE5D6</color>
+    <color name="ink">#1A231C</color>
+    <color name="ink_2">#465047</color>
+    <color name="ink_3">#596259</color>
+    <color name="brand">#1F4530</color>
+    <color name="gold">#9A6B24</color>
+</resources>

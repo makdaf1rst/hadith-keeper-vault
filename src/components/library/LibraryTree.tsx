@@ -16,7 +16,12 @@ import {
   type HadithStub,
 } from "@/lib/library-api";
 import { IntroText } from "@/components/library/IntroText";
-import { formatBookTitle, formatChapterTitle, orderCollectionChapters } from "@/lib/display-titles";
+import {
+  cleanArabicBookTitle,
+  cleanNumberedTitle,
+  formatChapterTitle,
+  orderCollectionChapters,
+} from "@/lib/display-titles";
 import { useInterfaceText, useLanguage } from "@/lib/language";
 import {
   fetchBengaliChapterTranslation,
@@ -25,16 +30,10 @@ import {
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import { getBengaliBookIntro } from "@/lib/bengali-book-intros";
 import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
+import { BookProgressLine } from "@/components/library/PracticeBlock";
+import { usePractice, type Practice } from "@/lib/practice";
+import { labelNumber, useReadingHistory } from "@/lib/reading-history";
 import { cn } from "@/lib/utils";
-
-function formatArabicBookTitle(number: number, title: string | null) {
-  if (!title) return null;
-  const clean = title
-    .trim()
-    .replace(/^[0-9٠-٩]+\s*(?:[-–—.:|])\s*/, "")
-    .trim();
-  return `${toArabicIndicDigits(number)}. ${clean}`;
-}
 
 function Title({
   ar,
@@ -162,7 +161,7 @@ function BookHadiths({ bookId }: { bookId: string }) {
     <ul className="space-y-0.5">
       {sections.map((section, i) => (
         <li key={section[0]!.id} className="border-l border-border pl-2">
-          <p className="px-2 py-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="px-2 py-1 text-xs font-semibold text-muted-foreground">
             {t.section} {isBengali ? toBengaliDigits(i + 1) : i + 1}
           </p>
           <HadithChips hadiths={section} />
@@ -217,10 +216,15 @@ function BookNode({
   book,
   open,
   onToggle,
+  reading,
+  practice,
 }: {
   book: BookRow;
   open: boolean;
   onToggle: () => void;
+  /** last-read hadith when this is the book being read */
+  reading: number | null;
+  practice: Practice | null;
 }) {
   const t = useInterfaceText();
   const { contentLanguage } = useLanguage();
@@ -235,30 +239,63 @@ function BookNode({
     enabled: open,
   });
 
+  const bn = contentLanguage === "bn";
+  const title = bn
+    ? cleanNumberedTitle(getBengaliBookTitle(book.book_number) ?? book.title_en, "book")
+    : cleanNumberedTitle(book.title_en, "book");
   const loose = (chapters.data ?? []).filter((c) => !c.collection_id);
   const headingsLoaded = !collections.isLoading && !chapters.isLoading;
   const noHeadings = headingsLoaded && !(collections.data ?? []).length && !loose.length;
 
   return (
-    <li className="rounded-md">
-      <Toggle
-        open={open}
+    <li>
+      <button
+        type="button"
         onClick={onToggle}
-        className="items-center [.app_&]:rounded-none [.app_&]:px-4 [.app_&]:py-3"
+        aria-expanded={open}
+        className="grid min-h-16 w-full grid-cols-[1fr_auto] items-center border-b border-rule py-[9px] pr-[22px] text-left transition-colors hover:bg-accent-wash focus-visible:bg-accent-wash focus-visible:outline-none"
       >
-        <Title
-          className="[.app_&]:flex-row [.app_&]:items-center [.app_&]:justify-between [.app_&]:gap-3 [.app_&]:font-sans"
-          ar={formatArabicBookTitle(book.book_number, book.title_ar)}
-          en={
-            contentLanguage === "bn"
-              ? (getBengaliBookTitle(book.book_number) ??
-                formatBookTitle(book.book_number, book.title_en))
-              : formatBookTitle(book.book_number, book.title_en)
-          }
-        />
-      </Toggle>
+        <span className="flex min-w-0 items-baseline">
+          <span
+            className={cn(
+              "w-[30px] shrink-0 font-serif text-[17px] tabular-nums",
+              reading != null || open ? "font-semibold text-primary" : "text-ink-3",
+            )}
+          >
+            {bn ? toBengaliDigits(book.book_number) : book.book_number}
+          </span>
+          <span className="min-w-0">
+            <span
+              lang={bn ? "bn" : "en"}
+              className={cn(
+                "block leading-[1.25] text-foreground",
+                bn ? "text-[16px]" : "font-serif text-[17.5px]",
+              )}
+            >
+              {title}
+            </span>
+            {reading != null ? (
+              <span className="mt-[3px] block font-sans text-[12.5px] leading-tight text-primary">
+                {bn
+                  ? `পড়ছেন · হাদীস ${toBengaliDigits(reading)}`
+                  : `Reading · hadith ${reading.toLocaleString("en-US")}`}
+              </span>
+            ) : null}
+            <BookProgressLine practice={practice} book={book.book_number} bn={bn} />
+          </span>
+        </span>
+        {book.title_ar ? (
+          <span
+            lang="ar"
+            dir="rtl"
+            className="max-w-[11rem] pl-2 text-right font-arabic text-[19px] leading-[1.4] text-ink-2"
+          >
+            {cleanArabicBookTitle(book.title_ar)}
+          </span>
+        ) : null}
+      </button>
       {open ? (
-        <div className="pl-4">
+        <div className="border-b border-rule py-2 pr-4">
           <IntroText
             intro={book}
             bengaliIntro={contentLanguage === "bn" ? getBengaliBookIntro(book.book_number) : null}
@@ -349,6 +386,9 @@ export function LibraryTree({
 }) {
   const t = useInterfaceText();
   const { data, isLoading, error } = useQuery({ queryKey: ["books"], queryFn: fetchBooks });
+  const latest = useReadingHistory()[0];
+  const practice = usePractice();
+  const currentBook = labelNumber(latest?.bookTitle);
 
   if (isLoading) return <p className="px-2 py-3 text-sm text-muted-foreground">{t.loadingBooks}</p>;
   if (error) return <p className="px-2 py-3 text-sm text-destructive">{t.libraryLoadFailed}</p>;
@@ -361,15 +401,17 @@ export function LibraryTree({
     );
 
   return (
-    <ul className="space-y-0.5 [.app_&]:divide-y [.app_&]:divide-border [.app_&]:overflow-hidden [.app_&]:rounded-2xl [.app_&]:border [.app_&]:border-border [.app_&]:bg-card [.app_&]:space-y-0">
+    <ol className="border-t border-rule">
       {data.map((book) => (
         <BookNode
           key={book.id}
           book={book}
           open={book.id === selectedBookId}
           onToggle={() => onSelectBook(book.id === selectedBookId ? null : book)}
+          reading={book.book_number === currentBook ? (latest?.number ?? null) : null}
+          practice={practice}
         />
       ))}
-    </ul>
+    </ol>
   );
 }

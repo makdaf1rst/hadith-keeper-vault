@@ -220,10 +220,43 @@ for (const h of hadiths) {
   }
 }
 
-function headingContent(titleAr, titleEn) {
+// Keep in sync with normalizeBangla in src/lib/normalize.ts.
+function normalizeBangla(input) {
+  return input.normalize("NFC").replace(/[\u200c\u200d]/g, "");
+}
+
+// Bengali titles: book titles live in a TS map (parsed, this script runs on plain node),
+// collection and chapter titles in bengali/book-N/chapters.json.
+const bookTitlesBn = new Map();
+const bnTitleSource = await readFile(
+  path.join(repoRoot, "src", "lib", "bengali-book-titles.ts"),
+  "utf8",
+);
+for (const m of bnTitleSource.matchAll(/^\s*(\d+):\s*"([^"]+)"/gm)) {
+  bookTitlesBn.set(Number(m[1]), m[2]);
+}
+
+async function loadBengaliTitles(bookNumber) {
+  const titles = new Map();
+  try {
+    const file = await readJson(
+      path.join(contentDir, "bengali", `book-${bookNumber}`, "chapters.json"),
+    );
+    for (const entry of [...file.collections, ...file.chapters]) {
+      if (entry.title_bn) titles.set(entry.id, entry.title_bn);
+    }
+  } catch {
+    // no Bengali structure file for this book
+  }
+  return titles;
+}
+
+function headingContent(titleAr, titleEn, titleBn) {
   return [
     titleAr,
     titleEn,
+    titleBn,
+    titleBn ? normalizeBangla(titleBn) : "",
     titleAr ? normalizeArabic(titleAr) : "",
     titleEn ? normalizeEnglish(titleEn) : "",
   ]
@@ -231,7 +264,7 @@ function headingContent(titleAr, titleEn) {
     .join("\n");
 }
 
-function headingMeta(kind, entry, book, extra = {}) {
+function headingMeta(kind, entry, book, titleBn, extra = {}) {
   return {
     title: entry.title_en ?? entry.title_ar ?? kind,
     kind,
@@ -239,15 +272,18 @@ function headingMeta(kind, entry, book, extra = {}) {
     ...(book ? { book_number: String(book.book_number) } : {}),
     ...(entry.title_ar ? { title_ar: entry.title_ar } : {}),
     ...(entry.title_en ? { title_en: entry.title_en } : {}),
+    ...(titleBn ? { title_bn: titleBn } : {}),
     ...extra,
   };
 }
 
 for (const book of books) {
+  const bnTitles = await loadBengaliTitles(book.book_number);
+  const bookTitleBn = bookTitlesBn.get(book.book_number);
   await queue({
     url: `/book/${book.book_number}`,
-    content: headingContent(book.title_ar, book.title_en),
-    meta: headingMeta("book", book, book),
+    content: headingContent(book.title_ar, book.title_en, bookTitleBn),
+    meta: headingMeta("book", book, book, bookTitleBn),
     filters: { kind: ["heading", "book"], book: [String(book.book_number), book.id] },
     language: "en",
   });
@@ -262,8 +298,8 @@ for (const book of books) {
   for (const c of file.collections) {
     await queue({
       url: `/book/${book.book_number}#collection-${c.id}`,
-      content: headingContent(c.title_ar, c.title_en),
-      meta: headingMeta("collection", c, book),
+      content: headingContent(c.title_ar, c.title_en, bnTitles.get(c.id)),
+      meta: headingMeta("collection", c, book, bnTitles.get(c.id)),
       filters: { kind: ["heading", "collection"], book: bookFilter },
       language: "en",
     });
@@ -271,8 +307,8 @@ for (const book of books) {
   for (const c of file.chapters) {
     await queue({
       url: `/book/${book.book_number}#chapter-${c.id}`,
-      content: headingContent(c.title_ar, c.title_en),
-      meta: headingMeta("chapter", c, book, {
+      content: headingContent(c.title_ar, c.title_en, bnTitles.get(c.id)),
+      meta: headingMeta("chapter", c, book, bnTitles.get(c.id), {
         ...(c.chapter_number != null ? { chapter_number: String(c.chapter_number) } : {}),
       }),
       filters: {
@@ -296,6 +332,85 @@ if (written.errors.length) {
   console.error("pagefind writeFiles failed:", written.errors);
   process.exit(1);
 }
+
+// Bangla full-text index: a separate bundle in pagefind-bn/, loaded by the app only for
+// Bangla queries, so English/Arabic readers never download it. One record per hadith;
+// fragment meta holds a short excerpt (not the full text) to keep the bundle small.
+const BN_EXCERPT = 240;
+const bn = await pagefind.createIndex({});
+if (bn.errors.length || !bn.index) {
+  console.error("pagefind createIndex (bn) failed:", bn.errors);
+  process.exit(1);
+}
+const hadithByNumber = new Map(hadiths.map((h) => [h.hadith_number, h]));
+let bnRecords = 0;
+let bnFailed = 0;
+let bnPending = [];
+async function addBn(record) {
+  const res = await bn.index.addCustomRecord(record);
+  if (res.errors.length) {
+    bnFailed += 1;
+    if (bnFailed <= 5) console.error("bn record failed:", record.url, res.errors);
+  } else {
+    bnRecords += 1;
+  }
+}
+async function flushBn() {
+  const batch = bnPending;
+  bnPending = [];
+  await Promise.all(batch.map(addBn));
+}
+
+for (const b of books) {
+  const dir = path.join(contentDir, "bengali", `book-${b.book_number}`);
+  let translations;
+  try {
+    translations = await readJson(path.join(dir, "hadiths.json"));
+  } catch {
+    continue; // no Bangla translation for this book
+  }
+  // Same merge as src/lib/bengali-translations.ts: reviewed QC fixes override the base file.
+  try {
+    translations = { ...translations, ...(await readJson(path.join(dir, "qc-overrides.json"))) };
+  } catch {
+    // no overrides for this book
+  }
+  for (const entry of Object.values(translations)) {
+    const text = entry?.text?.trim();
+    const h = hadithByNumber.get(Number(entry?.hadith_number));
+    if (!text || !h) continue;
+    const normalized = normalizeBangla(text);
+    const flat = text.replace(/\s+/g, " ");
+    const meta = {
+      hadith_number: String(h.hadith_number),
+      id: h.id,
+      bn: flat.length > BN_EXCERPT ? `${flat.slice(0, BN_EXCERPT)}…` : flat,
+      book_number: String(b.book_number),
+      book_id: b.id,
+    };
+    if (h.collection_id) meta.collection_id = h.collection_id;
+    if (h.chapter_id) meta.chapter_id = h.chapter_id;
+    bnPending.push({
+      url: `/hadith/${h.hadith_number}`,
+      // raw text is only added when normalization changed it (84 of 16.5k), halving the bundle
+      content: normalized === text ? text : `${normalized}\n${text}`,
+      meta,
+      filters: { ...hadithFilters(h, b), lang: ["bn"] },
+      language: "bn",
+    });
+    if (bnPending.length >= BATCH) await flushBn();
+  }
+}
+await flushBn();
+if (bnFailed > 0) {
+  console.error(`${bnFailed} Bangla records failed to index`);
+  process.exit(1);
+}
+const writtenBn = await bn.index.writeFiles({ outputPath: path.join(outputDir, "pagefind-bn") });
+if (writtenBn.errors.length) {
+  console.error("pagefind writeFiles (bn) failed:", writtenBn.errors);
+  process.exit(1);
+}
 await pagefind.close();
 
 // Report output size.
@@ -312,4 +427,8 @@ const bytes = await dirSize(written.outputPath);
 const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
 console.log(
   `pagefind index: ${recordCount} records, ${(bytes / 1024 / 1024).toFixed(1)} MB, ${seconds}s -> ${written.outputPath}`,
+);
+const bnBytes = await dirSize(writtenBn.outputPath);
+console.log(
+  `pagefind bn index: ${bnRecords} records, ${(bnBytes / 1024 / 1024).toFixed(1)} MB -> ${writtenBn.outputPath}`,
 );

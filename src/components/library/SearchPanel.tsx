@@ -19,7 +19,10 @@ import {
   fetchCollections,
   searchHadiths,
   searchHeadings,
+  type HeadingHit,
+  type SearchLanguage,
 } from "@/lib/library-api";
+import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import {
   hadithsInRange,
   RANGE_LIMIT,
@@ -35,6 +38,7 @@ import { normalizeEnglish, toArabicIndicDigits } from "@/lib/normalize";
 const ALL = "__all__";
 const RECENT_KEY = "jami-recent-searches";
 const SUGGESTIONS = ["الصلاة", "prayer", "1", "intention"];
+const SUGGESTIONS_BN = ["নিয়ত", "সালাত", "1"];
 
 function readRecent(): string[] {
   try {
@@ -58,7 +62,13 @@ function preview(value: string | null, term: string) {
   return (start > 0 ? "… " : "") + slice + (flat.length > start + 260 ? " …" : "");
 }
 
-export function SearchPanel({ initialQuery }: { initialQuery?: string | undefined } = {}) {
+export function SearchPanel({
+  initialQuery,
+  initialBookNumber,
+}: {
+  initialQuery?: string | undefined;
+  initialBookNumber?: number | undefined;
+} = {}) {
   const navigate = useNavigate();
   const t = useInterfaceText();
   const [input, setInput] = useState(initialQuery ?? "");
@@ -66,9 +76,21 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   const [bookId, setBookId] = useState<string>(ALL);
   const [collectionId, setCollectionId] = useState<string>(ALL);
   const [chapterId, setChapterId] = useState<string>(ALL);
-  const [language, setLanguage] = useState<"all" | "ar" | "en">("all");
-  const { interfaceLanguage } = useLanguage();
+  const { interfaceLanguage, contentLanguage } = useLanguage();
+  // Bangla readers search the Bangla text by default; the stored choice loads after mount,
+  // so the default follows it until the reader picks a language themselves.
+  const defaultLanguage: SearchLanguage = contentLanguage === "bn" ? "bn" : "all";
+  const [pickedLanguage, setPickedLanguage] = useState<SearchLanguage | null>(null);
+  const language = pickedLanguage ?? defaultLanguage;
   const bn = interfaceLanguage === "bn";
+  const headingLabel = (hit: HeadingHit) => {
+    if (bn && hit.title_bn) return hit.title_bn;
+    if (hit.kind === "book")
+      return formatBookTitle(hit.bookNumber ?? 0, hit.title_en ?? hit.title_ar);
+    if (hit.kind === "chapter")
+      return formatChapterTitle(hit.chapterNumber, hit.title_en ?? hit.title_ar);
+    return hit.title_en ?? hit.title_ar;
+  };
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [rangeFrom, setRangeFrom] = useState("");
   const [rangeTo, setRangeTo] = useState("");
@@ -106,6 +128,11 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   const rangeOnly = !query.trim() && (from != null || to != null);
 
   const books = useQuery({ queryKey: ["books"], queryFn: fetchBooks });
+  useEffect(() => {
+    if (!initialBookNumber) return;
+    const initialBook = books.data?.find((book) => book.book_number === initialBookNumber);
+    if (initialBook) setBookId(initialBook.id);
+  }, [books.data, initialBookNumber]);
   const collections = useQuery({
     queryKey: ["collections", bookId],
     queryFn: () => fetchCollections(bookId),
@@ -159,8 +186,8 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   });
 
   const headings = useQuery({
-    queryKey: ["heading-search", query],
-    queryFn: () => searchHeadings(query),
+    queryKey: ["heading-search", query, bookId],
+    queryFn: () => searchHeadings(query, bookId === ALL ? null : bookId),
     enabled: !advancedOpen && query.trim().length > 1,
   });
 
@@ -170,14 +197,18 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
   }, [query]);
 
   const bookById = useMemo(() => new Map((books.data ?? []).map((b) => [b.id, b])), [books.data]);
+  const bookLabel = (book: NonNullable<typeof books.data>[number]) =>
+    bn
+      ? (getBengaliBookTitle(book.book_number) ?? formatBookTitle(book.book_number, book.title_en))
+      : formatBookTitle(book.book_number, book.title_en ?? book.title_ar);
 
   const filtersActive =
-    bookId !== ALL || collectionId !== ALL || chapterId !== ALL || language !== "all";
+    bookId !== ALL || collectionId !== ALL || chapterId !== ALL || language !== defaultLanguage;
   const activeFilterCount = [
     bookId !== ALL,
     collectionId !== ALL,
     chapterId !== ALL,
-    language !== "all",
+    language !== defaultLanguage,
     advancedOpen,
   ].filter(Boolean).length;
 
@@ -243,7 +274,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
           {recent.length ? (
             <div>
               <div className="mb-2 flex items-center justify-between px-1">
-                <h2 className="font-sans text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <h2 className="font-sans text-xs font-semibold text-muted-foreground">
                   {bn ? "সাম্প্রতিক অনুসন্ধান" : "Recent searches"}
                 </h2>
                 <button
@@ -278,11 +309,11 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
             </div>
           ) : null}
           <div>
-            <h2 className="mb-2 px-1 font-sans text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            <h2 className="mb-2 px-1 font-sans text-xs font-semibold text-muted-foreground">
               {bn ? "এভাবে অনুসন্ধান করুন" : "Try searching with"}
             </h2>
             <div className="flex flex-wrap gap-2">
-              {SUGGESTIONS.map((term) => (
+              {(contentLanguage === "bn" ? SUGGESTIONS_BN : SUGGESTIONS).map((term) => (
                 <button
                   key={term}
                   type="button"
@@ -315,7 +346,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
             <SelectItem value={ALL}>{t.allBooks}</SelectItem>
             {(books.data ?? []).map((book) => (
               <SelectItem key={book.id} value={book.id}>
-                {formatBookTitle(book.book_number, book.title_en ?? book.title_ar)}
+                {bookLabel(book)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -358,7 +389,10 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
           </SelectContent>
         </Select>
 
-        <Select value={language} onValueChange={(value) => setLanguage(value as typeof language)}>
+        <Select
+          value={language}
+          onValueChange={(value) => setPickedLanguage(value as SearchLanguage)}
+        >
           <SelectTrigger className="w-40 bg-card web:h-9 web:rounded-full">
             <SelectValue />
           </SelectTrigger>
@@ -366,6 +400,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
             <SelectItem value="all">{t.allLanguages}</SelectItem>
             <SelectItem value="ar">{t.arabic}</SelectItem>
             <SelectItem value="en">{t.english}</SelectItem>
+            <SelectItem value="bn">বাংলা</SelectItem>
           </SelectContent>
         </Select>
 
@@ -377,7 +412,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
               setBookId(ALL);
               setCollectionId(ALL);
               setChapterId(ALL);
-              setLanguage("all");
+              setPickedLanguage(null);
             }}
           >
             <X /> {t.clearFilters}
@@ -480,27 +515,31 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
 
       {!advancedOpen && query && headings.data?.length ? (
         <div className="rounded-md border border-border bg-card px-4 py-3 web:rounded-2xl web:px-5">
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            {t.matchingHeadings}
-          </h3>
+          <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{t.matchingHeadings}</h3>
           <ul className="space-y-1 text-sm">
             {headings.data.map((hit) => (
               <li key={`${hit.kind}-${hit.id}`} className="flex flex-wrap items-baseline gap-2">
                 <span className="text-xs text-muted-foreground capitalize">{hit.kind}</span>
-                {hit.kind === "book" && hit.bookNumber ? (
-                  <Link
-                    to="/book/$number"
-                    params={{ number: String(hit.bookNumber) }}
-                    className="text-primary underline-offset-4 hover:underline"
-                  >
-                    {formatBookTitle(hit.bookNumber, hit.title_en ?? hit.title_ar)}
-                  </Link>
+                {hit.bookNumber || hit.kind === "chapter" ? (
+                  hit.kind === "chapter" ? (
+                    <Link
+                      to="/chapter/$id"
+                      params={{ id: hit.id }}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      {headingLabel(hit)}
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/book/$number"
+                      params={{ number: String(hit.bookNumber) }}
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      {headingLabel(hit)}
+                    </Link>
+                  )
                 ) : (
-                  <span>
-                    {hit.kind === "chapter"
-                      ? formatChapterTitle(hit.chapterNumber, hit.title_en ?? hit.title_ar)
-                      : (hit.title_en ?? hit.title_ar)}
-                  </span>
+                  <span>{headingLabel(hit)}</span>
                 )}
                 {hit.title_ar && hit.title_en ? (
                   <span className="arabic-text text-base! leading-normal! text-muted-foreground">
@@ -539,9 +578,7 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
                       {t.hadith} {result.hadith_number}
                     </span>
                     {book ? (
-                      <span className="text-xs text-muted-foreground">
-                        {formatBookTitle(book.book_number, book.title_en ?? book.title_ar)}
-                      </span>
+                      <span className="text-xs text-muted-foreground">{bookLabel(book)}</span>
                     ) : null}
                   </div>
                   {result.arabic_display ? (
@@ -550,7 +587,14 @@ export function SearchPanel({ initialQuery }: { initialQuery?: string | undefine
                     </p>
                   ) : null}
                   {result.bengali_text ? (
-                    <p lang="bn" className="mt-1 text-sm text-muted-foreground">
+                    <p
+                      lang="bn"
+                      className={
+                        result.arabic_display
+                          ? "mt-1 text-sm text-muted-foreground"
+                          : "mt-2 text-[15px] leading-relaxed text-foreground/90"
+                      }
+                    >
                       {preview(result.bengali_text, "")}
                     </p>
                   ) : null}

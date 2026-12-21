@@ -1,7 +1,13 @@
 import { createIsomorphicFn } from "@tanstack/react-start";
 
-import { containsArabic, normalizeArabic, normalizeEnglish } from "@/lib/normalize";
 import { isNative } from "@/lib/native";
+import {
+  containsArabic,
+  containsBengali,
+  normalizeArabic,
+  normalizeBangla,
+  normalizeEnglish,
+} from "@/lib/normalize";
 import { getBengaliBookIntro } from "@/lib/bengali-book-intros";
 
 export type Intro = {
@@ -393,6 +399,38 @@ export type ReadingTarget =
       bookNumber?: number;
     };
 
+type AudioNeighbourTrack = { n: number; c?: string; b?: number };
+type AudioNeighbourFile = Record<string, { p?: AudioNeighbourTrack; n?: AudioNeighbourTrack }>;
+const audioNeighbourCache = new Map<number, Promise<AudioNeighbourFile>>();
+
+/**
+ * Finds an audio step from a compact build-time reading-order shard. A shard
+ * holds 50 hadith anchors, so playback never needs a complete book file.
+ */
+export async function fetchAudioNeighbour(
+  track: { n: number; chapter?: string; book?: number },
+  direction: 1 | -1,
+): Promise<{ n: number; chapter?: string; book?: number } | null> {
+  const chunkNumber = Math.floor((track.n - 1) / 50);
+  let shard = audioNeighbourCache.get(chunkNumber);
+  if (!shard) {
+    shard = fetchContent(`audio-neighbours/${chunkNumber}.json`) as Promise<AudioNeighbourFile>;
+    audioNeighbourCache.set(chunkNumber, shard);
+  }
+  const key = track.book
+    ? `b:${track.chapter}`
+    : track.chapter
+      ? `c:${track.chapter}`
+      : `h:${track.n}`;
+  const neighbour = (await shard)[key]?.[direction === 1 ? "n" : "p"];
+  if (!neighbour) return null;
+  return {
+    n: neighbour.n,
+    ...(neighbour.c ? { chapter: neighbour.c } : {}),
+    ...(neighbour.b ? { book: neighbour.b } : {}),
+  };
+}
+
 function isIntroductionChapter(chapter: Chapter, collections: Collection[]): boolean {
   if (chapter.chapter_number != null) return false;
   if (!/^chapter$/i.test((chapter.title_en ?? "").trim())) return false;
@@ -713,8 +751,10 @@ export type SearchFilters = {
   bookId?: string | null;
   collectionId?: string | null;
   chapterId?: string | null;
-  language?: "all" | "ar" | "en";
+  language?: SearchLanguage;
 };
+
+export type SearchLanguage = "all" | "ar" | "en" | "bn";
 
 export type SearchResult = {
   id: string;
@@ -724,9 +764,13 @@ export type SearchResult = {
   chapter_id: string | null;
   arabic_display: string | null;
   english_display: string | null;
+  /** Bangla excerpt around the match, set only on results from the Bangla index. */
+  bengali_text?: string | null;
 };
 
-type PagefindResult = { data: () => Promise<{ url: string; meta: Record<string, string> }> };
+type PagefindResult = {
+  data: () => Promise<{ url: string; meta: Record<string, string>; excerpt?: string }>;
+};
 type PagefindApi = {
   init: () => Promise<void>;
   search: (
@@ -742,26 +786,101 @@ type PagefindApi = {
  * dev, where /pagefind/ does not exist — callers then fall back to the
  * legacy cached-book search below.
  */
-const pagefindCache = { current: null as Promise<PagefindApi | null> | null };
-
-function loadPagefind(): Promise<PagefindApi | null> {
-  pagefindCache.current ??= (async () => {
+function importPagefind(bundlePath: string): Promise<PagefindApi | null> {
+  return (async () => {
     if (typeof window === "undefined") return null;
     try {
-      const pagefindPath = "/pagefind/pagefind.js";
-      const pagefind = (await import(/* @vite-ignore */ pagefindPath)) as PagefindApi;
+      const pagefind = (await import(/* @vite-ignore */ bundlePath)) as PagefindApi;
       await pagefind.init();
       return pagefind;
     } catch {
       return null;
     }
   })();
+}
+
+const pagefindCache = { current: null as Promise<PagefindApi | null> | null };
+
+function loadPagefind(): Promise<PagefindApi | null> {
+  pagefindCache.current ??= importPagefind("/pagefind/pagefind.js");
   return pagefindCache.current;
+}
+
+/**
+ * The Bangla full-text index is a separate bundle (/pagefind-bn/), imported only
+ * on the first Bangla search so English and Arabic readers never download it.
+ */
+const pagefindBnCache = { current: null as Promise<PagefindApi | null> | null };
+
+function loadPagefindBn(): Promise<PagefindApi | null> {
+  pagefindBnCache.current ??= importPagefind("/pagefind-bn/pagefind.js");
+  return pagefindBnCache.current;
+}
+
+export async function hasBanglaIndex(): Promise<boolean> {
+  return (await loadPagefindBn()) !== null;
+}
+
+/** True when a search belongs to the Bangla index: Bangla filter, or Bangla script under "all". */
+export function isBanglaSearch(query: string, language: SearchLanguage = "all"): boolean {
+  return language === "bn" || (language === "all" && containsBengali(query));
 }
 
 export async function searchHadiths(filters: SearchFilters): Promise<SearchResult[]> {
   if (!filters.query.trim()) return [];
+  if (isBanglaSearch(filters.query, filters.language)) return pagefindSearchBangla(filters);
   return pagefindSearchHadiths(filters);
+}
+
+function plainExcerpt(html: string | undefined): string | null {
+  if (!html) return null;
+  const text = html
+    .replace(/<[^>]*>/g, "")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&")
+    .trim();
+  return text || null;
+}
+
+/**
+ * Bangla full-text search over /pagefind-bn/ (one record per hadith). The match-centred
+ * pagefind excerpt is shown; the stored opening excerpt is the fallback. With no Bangla
+ * bundle (vite dev) there are no Bangla results.
+ */
+async function pagefindSearchBangla(filters: SearchFilters): Promise<SearchResult[]> {
+  const raw = filters.query.trim();
+  const pagefind = await loadPagefindBn();
+  if (!pagefind) return [];
+
+  const term = normalizeBangla(raw) || raw;
+  const pfFilters: Record<string, string[]> = { kind: ["hadith"] };
+  if (filters.bookId) pfFilters["book"] = [filters.bookId];
+  if (filters.collectionId) pfFilters["collection"] = [filters.collectionId];
+  if (filters.chapterId) pfFilters["chapter"] = [filters.chapterId];
+
+  const { results } = await pagefind.search(term, { filters: pfFilters });
+  const records = await Promise.all(results.slice(0, 200).map((result) => result.data()));
+
+  const out = records
+    .map(({ meta, excerpt }): SearchResult | null => {
+      const hadithNumber = Number(meta["hadith_number"]);
+      if (!hadithNumber) return null;
+      return {
+        id: meta["id"] ?? String(hadithNumber),
+        hadith_number: hadithNumber,
+        book_id: meta["book_id"] ?? null,
+        collection_id: meta["collection_id"] ?? null,
+        chapter_id: meta["chapter_id"] ?? null,
+        arabic_display: null,
+        english_display: null,
+        bengali_text: plainExcerpt(excerpt) ?? meta["bn"] ?? null,
+      };
+    })
+    .filter((result): result is SearchResult => result !== null);
+  return out.sort((a, b) => a.hadith_number - b.hadith_number);
 }
 
 /**
@@ -892,6 +1011,7 @@ export type HeadingHit = {
   chapterNumber?: number | null;
   title_ar: string | null;
   title_en: string | null;
+  title_bn?: string | null;
 };
 
 function titleMatches(title: string | null, term: string): boolean {
@@ -905,16 +1025,23 @@ function titleMatches(title: string | null, term: string): boolean {
  * shared tag is how all three kinds are covered by a single query), keeping
  * heading hits separate from hadith text hits.
  */
-async function pagefindSearchHeadings(query: string): Promise<HeadingHit[]> {
+async function pagefindSearchHeadings(
+  query: string,
+  bookId?: string | null,
+): Promise<HeadingHit[]> {
   const raw = query.trim();
   const pagefind = await loadPagefind();
   if (!pagefind) return legacySearchHeadings(query);
 
-  const normalized = containsArabic(raw) ? normalizeArabic(raw) : normalizeEnglish(raw);
+  const normalized = containsBengali(raw)
+    ? normalizeBangla(raw)
+    : containsArabic(raw)
+      ? normalizeArabic(raw)
+      : normalizeEnglish(raw);
   const term = normalized || raw;
 
   const { results } = await pagefind.search(term, {
-    filters: { kind: ["heading"] },
+    filters: { kind: ["heading"], ...(bookId ? { book: [bookId] } : {}) },
   });
 
   const hits: HeadingHit[] = [];
@@ -937,15 +1064,16 @@ async function pagefindSearchHeadings(query: string): Promise<HeadingHit[]> {
         : {}),
       title_ar: meta["title_ar"] ?? null,
       title_en: meta["title_en"] ?? null,
+      title_bn: meta["title_bn"] ?? null,
     });
     if (counts.book >= 20 && counts.collection >= 20 && counts.chapter >= 20) break;
   }
   return hits;
 }
 
-export async function searchHeadings(query: string): Promise<HeadingHit[]> {
+export async function searchHeadings(query: string, bookId?: string | null): Promise<HeadingHit[]> {
   if (query.trim().length < 2) return [];
-  return pagefindSearchHeadings(query);
+  return pagefindSearchHeadings(query, bookId);
 }
 
 /**
@@ -1009,6 +1137,17 @@ async function legacySearchHeadings(query: string): Promise<HeadingHit[]> {
     }
   }
   return hits;
+}
+
+/** Hadiths per book and in all, from the index every hadith page already loads. */
+export async function fetchHadithCounts(): Promise<{
+  perBook: Record<number, number>;
+  all: number;
+}> {
+  const index = await loadHadithIndex();
+  const perBook: Record<number, number> = {};
+  for (const entry of index) perBook[entry.b] = (perBook[entry.b] ?? 0) + 1;
+  return { perBook, all: index.length };
 }
 
 export async function fetchLibraryStats() {

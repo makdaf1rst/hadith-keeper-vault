@@ -1,15 +1,14 @@
 // Production rebuild marker: reader controls
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, ChevronLeft, ChevronRight, Languages } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { ReaderControls } from "@/components/library/ReaderControls";
-import { ReaderSubBar, subBarBack, subBarPill } from "@/components/library/ReaderSubBar";
+import { pageLink, ReaderSubBar, subBarBack, subBarPill } from "@/components/library/ReaderSubBar";
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import { fetchBengaliStructure } from "@/lib/bengali-translations";
 import { HadithView } from "@/components/library/HadithView";
-import { Button, buttonVariants } from "@/components/ui/button";
 import {
   fetchHadithByNumber,
   fetchHadithContext,
@@ -18,7 +17,7 @@ import {
 } from "@/lib/library-api";
 import { useInterfaceText, useLanguage } from "@/lib/language";
 import { toBengaliDigits } from "@/lib/normalize";
-import { formatBookTitle, formatChapterTitle } from "@/lib/display-titles";
+import { cleanNumberedTitle, formatBookTitle, formatChapterTitle } from "@/lib/display-titles";
 import { recordHistory } from "@/lib/reading-history";
 import { useReaderSettings } from "@/lib/reader-settings";
 import {
@@ -29,6 +28,9 @@ import {
   WORK_NAME,
   WORK_TRANSLATOR,
 } from "@/lib/seo";
+
+const appHeaderButton =
+  "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-ink-2 transition-colors hover:bg-accent-wash hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 // ponytail: hardcoded total for the progress line; read library-stats if the count changes
 const TOTAL_HADITHS = 16546;
@@ -174,21 +176,18 @@ function HadithPage() {
     queryFn: () => fetchHadithByNumber(hadithNumber),
     enabled: Number.isFinite(hadithNumber),
     initialData: loaderData.hadith,
-    // Server-preloaded content can be old in an iPhone WebView session.
-    // Always check the current chunk after mounting the hadith reader.
-    initialDataUpdatedAt: 0,
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
+    // The route loader has already revalidated this chunk. Resumes are refreshed
+    // below, without making the first reader paint fetch the same chunk again.
+    staleTime: Infinity,
   });
+  const refreshHadith = hadith.refetch;
 
   // iOS can resume a WebView without firing a normal browser focus event.
   // Re-check the hadith when the reader is brought back to the foreground.
   useEffect(() => {
     const refresh = () => {
       if (document.visibilityState === "visible" && navigator.onLine) {
-        void hadith.refetch();
+        void refreshHadith();
       }
     };
     document.addEventListener("visibilitychange", refresh);
@@ -197,7 +196,7 @@ function HadithPage() {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("pageshow", refresh);
     };
-  }, [hadith.refetch]);
+  }, [refreshHadith]);
 
   const context = useQuery({
     queryKey: ["hadith-context", hadith.data?.id],
@@ -247,6 +246,12 @@ function HadithPage() {
 
   const book = context.data?.book;
   const num = isBengali ? toBengaliDigits(hadithNumber) : hadithNumber;
+  const bookName = book
+    ? cleanNumberedTitle(
+        (isBengali ? getBengaliBookTitle(book.book_number) : null) ?? book.title_en,
+        "book",
+      )
+    : null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -290,104 +295,67 @@ function HadithPage() {
           </>
         }
       />
-      <header
-        className={
-          readerSettings.readerMode
-            ? "relative hidden border-b border-border bg-parchment/95 [.app_&]:block"
-            : "relative hidden border-b border-border bg-parchment [.app_&]:block"
-        }
-      >
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            const next = interfaceLanguage === "bn" ? "en" : "bn";
-            setInterfaceLanguage(next);
-            setContentLanguage(next);
-          }}
-          className="absolute top-4 left-4 z-10 h-9 rounded-full border-gold/40 bg-background/90 px-2 shadow-sm backdrop-blur hover:bg-accent sm:left-6 sm:px-3"
-          aria-label={interfaceLanguage === "bn" ? "Switch to English" : "বাংলায় পরিবর্তন করুন"}
-          title={interfaceLanguage === "bn" ? "Switch to English" : "বাংলায় পরিবর্তন করুন"}
-        >
-          <Languages className="size-4" aria-hidden />
-          <span className="hidden font-medium sm:inline">
-            {interfaceLanguage === "bn" ? "English" : "বাংলা"}
-          </span>
-        </Button>
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 pt-16 pb-4 sm:px-6 [.app_&]:max-w-2xl">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"
-          >
-            <ArrowLeft className="size-4" /> {t.library}
+      <header className="hidden border-b border-rule bg-background font-sans [.app_&]:block">
+        <div className="mx-auto flex h-[50px] max-w-2xl items-center gap-1 px-1">
+          <Link to="/" className={appHeaderButton} aria-label={t.library}>
+            <ChevronLeft className="size-6" strokeWidth={1.6} aria-hidden />
           </Link>
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            <ReaderControls settings={readerSettings} update={updateReaderSettings} />
-            {!readerSettings.readerMode ? (
-              <>
-                {neighbours.data?.previous ? (
-                  <ReadingLink
-                    target={neighbours.data.previous}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    <ChevronLeft className="size-4 shrink-0" />
-                    <span>{targetLabel(neighbours.data.previous, isBengali, t.chapter)}</span>
-                  </ReadingLink>
-                ) : null}
-                {neighbours.data?.next ? (
-                  <ReadingLink
-                    target={neighbours.data.next}
-                    className={buttonVariants({ variant: "outline", size: "sm" })}
-                  >
-                    <span>{targetLabel(neighbours.data.next, isBengali, t.chapter)}</span>
-                    <ChevronRight className="size-4 shrink-0" />
-                  </ReadingLink>
-                ) : null}
-              </>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-serif text-[15px] leading-tight font-medium text-foreground">
+              {book ? bookName : t.library}
+            </p>
+            {book ? (
+              <p className="mt-0.5 text-[12px] leading-tight text-muted-foreground">
+                {isBengali ? "কিতাব" : "Book"}{" "}
+                {isBengali ? toBengaliDigits(book.book_number) : book.book_number}
+              </p>
             ) : null}
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              const next = interfaceLanguage === "bn" ? "en" : "bn";
+              setInterfaceLanguage(next);
+              setContentLanguage(next);
+            }}
+            className={`${appHeaderButton} px-2 text-[14px] font-medium`}
+            lang={interfaceLanguage === "bn" ? "en" : "bn"}
+            aria-label={interfaceLanguage === "bn" ? "Switch to English" : "বাংলায় পরিবর্তন করুন"}
+            title={interfaceLanguage === "bn" ? "Switch to English" : "বাংলায় পরিবর্তন করুন"}
+          >
+            {interfaceLanguage === "bn" ? "EN" : "বাংলা"}
+          </button>
+          <ReaderControls settings={readerSettings} update={updateReaderSettings} />
         </div>
       </header>
 
       <main
         className={
           readerSettings.readerMode
-            ? "mx-auto max-w-3xl px-4 py-8 sm:px-6"
-            : "mx-auto max-w-4xl px-4 py-8 sm:px-6 [.app_&]:max-w-2xl"
+            ? "mx-auto max-w-3xl px-4 pt-6 pb-8 sm:px-6"
+            : "mx-auto max-w-4xl px-4 pt-6 pb-8 sm:px-6 [.app_&]:max-w-2xl"
         }
       >
         {hadith.isLoading ? <p className="text-muted-foreground">{t.loadingHadith}</p> : null}
         {hadith.error ? <p className="text-destructive">{t.hadithLoadFailed}</p> : null}
         {!hadith.isLoading && !hadith.data ? (
-          <div className="rounded-lg border border-border bg-card p-6">
-            <h1 className="text-lg font-semibold">
+          <div className="border-y border-rule py-6">
+            <h1 className="font-serif text-xl font-medium">
               {t.hadith} {isBengali ? toBengaliDigits(number) : number} {t.hadithNotImported}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">{t.hadithNumberRange}</p>
+            <p className="mt-2 font-sans text-sm text-muted-foreground">{t.hadithNumberRange}</p>
           </div>
         ) : null}
         {hadith.data ? (
-          <div className="space-y-4">
+          <>
             <HadithView hadith={hadith.data} context={context.data} />
             <nav
               aria-label={t.hadithNavigation}
-              className={
-                readerSettings.readerMode
-                  ? "grid grid-cols-2 gap-3 pt-2"
-                  : "grid grid-cols-2 gap-3 border-t border-border pt-6"
-              }
+              className="-mx-4 grid grid-cols-2 border-y border-rule font-sans sm:-mx-6"
             >
               {neighbours.data?.previous ? (
-                <ReadingLink
-                  target={neighbours.data.previous}
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "lg",
-                    className: "w-full justify-start px-4 sm:px-6 web:rounded-full",
-                  })}
-                >
-                  <ChevronLeft className="size-5 shrink-0" />
+                <ReadingLink target={neighbours.data.previous} className={pageLink}>
+                  <ChevronLeft className="size-5 shrink-0" strokeWidth={1.6} aria-hidden />
                   <span className="truncate">
                     {neighbours.data.previous.kind === "chapter"
                       ? targetLabel(neighbours.data.previous, isBengali, t.chapter)
@@ -400,24 +368,20 @@ function HadithPage() {
               {neighbours.data?.next ? (
                 <ReadingLink
                   target={neighbours.data.next}
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "lg",
-                    className: "w-full justify-end px-4 sm:px-6 web:rounded-full",
-                  })}
+                  className={`${pageLink} justify-end border-s border-rule text-end`}
                 >
                   <span className="truncate">
                     {neighbours.data.next.kind === "chapter"
                       ? targetLabel(neighbours.data.next, isBengali, t.chapter)
                       : `${t.nextHadith} ${targetLabel(neighbours.data.next, isBengali, t.chapter)}`}
                   </span>
-                  <ChevronRight className="size-5 shrink-0" />
+                  <ChevronRight className="size-5 shrink-0" strokeWidth={1.6} aria-hidden />
                 </ReadingLink>
               ) : (
                 <span />
               )}
             </nav>
-          </div>
+          </>
         ) : null}
       </main>
     </div>

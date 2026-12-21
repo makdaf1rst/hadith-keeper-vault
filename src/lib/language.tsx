@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { syncNativeWidgets } from "@/lib/native-bridge";
 
 export type InterfaceLanguage = "en" | "bn";
 export type ContentLanguage = "en" | "bn";
@@ -13,7 +14,7 @@ type LanguageContextValue = {
 };
 
 const INTERFACE_KEY = "jami-interface-language";
-const CONTENT_KEY = "jami-content-language";
+export const CONTENT_KEY = "jami-content-language";
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
@@ -35,6 +36,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setContentLanguageState(language);
     window.localStorage.setItem(INTERFACE_KEY, language);
     window.localStorage.setItem(CONTENT_KEY, language);
+    void syncNativeWidgets();
   }, []);
 
   const setInterfaceLanguage = (language: InterfaceLanguage) => {
@@ -43,6 +45,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(INTERFACE_KEY, language);
       window.localStorage.setItem(CONTENT_KEY, language);
+      void syncNativeWidgets();
     }
   };
 
@@ -52,6 +55,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(CONTENT_KEY, language);
       window.localStorage.setItem(INTERFACE_KEY, language);
+      void syncNativeWidgets();
     }
   };
 

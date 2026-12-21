@@ -3,11 +3,10 @@
 // Deployment sync marker: home language toggle
 // Lovable sync marker: Book 43 QC deployment
 // Lovable sync marker: Book 66 QC deployment
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
   Bookmark as BookmarkIcon,
-  BookOpen,
   Download,
   Languages,
   Menu,
@@ -16,12 +15,18 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { RecentChips } from "@/components/library/ContinueReading";
-import { AboutSection, BookGrid, ContinueCard, HomeHero } from "@/components/library/HomeDesktop";
+import {
+  AboutSection,
+  BookGrid,
+  BooksHeading,
+  ContinueBlock,
+  HomeHero,
+} from "@/components/library/HomeDesktop";
 import { LibraryTree } from "@/components/library/LibraryTree";
+import { BrandMark, DisplayMenu, headerIconBtn } from "@/components/SiteHeader";
 import { Button } from "@/components/ui/button";
 import type { Book } from "@/lib/library-api";
-import { useInterfaceText, useLanguage } from "@/lib/language";
+import { useLanguage } from "@/lib/language";
 import { toBengaliDigits } from "@/lib/normalize";
 
 const SITE = "https://jami-al-kamil.com/";
@@ -139,7 +144,6 @@ function Index() {
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [tourStep, setTourStep] = useState<number | null>(null);
-  const t = useInterfaceText();
   const { interfaceLanguage } = useLanguage();
   const isBengali = interfaceLanguage === "bn";
 
@@ -236,62 +240,56 @@ function Index() {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* app only: the website gets SiteHeader + HomeHero instead */}
       <header className="hidden font-sans [.app_&]:block">
-        <div className="relative overflow-hidden bg-linear-to-b from-parchment from-50% to-background px-4 pt-8 pb-10 text-center">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,color-mix(in_oklch,var(--gold)_18%,transparent),transparent)]"
-          />
-          <p
-            lang="ar"
-            dir="rtl"
-            className="relative arabic-text text-center! text-5xl leading-[1.3]! text-primary/85"
-          >
-            الجامع الكامل
-          </p>
-          <p className="relative mt-3 text-sm font-semibold tracking-[0.18em] text-foreground uppercase">
+        <div className="flex h-[58px] items-center gap-[11px] pr-2.5 pl-[22px]">
+          <BrandMark />
+          <h1 className="min-w-0 flex-1 truncate font-serif text-[21px] leading-none font-medium tracking-[-0.005em] text-foreground">
             {isBengali ? "আল-জামি‘ আল-কামিল" : "Al-Jāmiʿ al-Kāmil"}
-          </p>
-          <p className="relative mt-2 text-xs text-muted-foreground">
-            <span className="whitespace-nowrap">
-              {isBengali ? "দিয়াউর রহমান আল-আযমী" : "Ḍiyāʾ al-Raḥmān al-Aʿẓamī"}
-            </span>
-            <span className="mx-2 text-gold">◆</span>
-            <span className="whitespace-nowrap">
-              {isBengali ? "অনুবাদ: " : "Translated by "}
-              <span className="font-medium text-foreground">
-                {isBengali ? "সাদমান জারিফ তালহা" : "Sadman Zarif Talha"}
-              </span>
-            </span>
-          </p>
+          </h1>
+          <Link
+            to="/downloads"
+            className={headerIconBtn}
+            aria-label={isBengali ? "অফলাইন ডাউনলোড" : "Offline downloads"}
+          >
+            <Download className="size-[22px]" strokeWidth={1.6} aria-hidden />
+          </Link>
+          <DisplayMenu bn={isBengali} />
         </div>
-        <div className="mt-1 flex items-center justify-center gap-3 px-4">
-          <span aria-hidden className="h-px w-12 bg-linear-to-r from-transparent to-gold/60" />
-          <span aria-hidden className="text-[10px] text-gold">◆</span>
-          <h2 className="font-serif text-2xl font-medium text-foreground">{t.library}</h2>
-          <span aria-hidden className="text-[10px] text-gold">◆</span>
-          <span aria-hidden className="h-px w-12 bg-linear-to-l from-transparent to-gold/60" />
-        </div>
+        <p className="px-[22px] text-[13px] leading-snug text-muted-foreground">
+          {isBengali ? "দিয়াউর রহমান আল-আযমী" : "Ḍiyāʾ al-Raḥmān al-Aʿẓamī"}
+          {" · "}
+          {isBengali ? "অনুবাদ: সাদমান জারিফ তালহা" : "Translated by Sadman Zarif Talha"}
+        </p>
       </header>
       <HomeHero bn={isBengali} onGuide={() => setGuideOpen(true)} />
 
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 [.app_&]:pt-4">
-        <RecentChips />
-        <div className="mx-auto max-w-6xl space-y-14 pt-4 [.app_&]:hidden">
-          <ContinueCard bn={isBengali} />
-          <BookGrid bn={isBengali} />
+      <main className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6 [.app_&]:px-4 [.app_&]:pt-4 [.app_&]:pb-6">
+        <div className="web:lg:grid web:lg:grid-cols-[24rem_minmax(0,1fr)] web:lg:items-start web:lg:gap-14">
+          <div className="web:lg:sticky web:lg:top-24">
+            <ContinueBlock bn={isBengali} />
+          </div>
+          <div className="mt-8 web:lg:mt-0 [.app_&]:mt-6">
+            <div className="[.app_&]:hidden">
+              <BookGrid bn={isBengali} />
+            </div>
+            {/* app only: books expand in place; the website links each book to its page */}
+            <section aria-labelledby="app-books-heading" className="hidden [.app_&]:block">
+              <div className="px-1.5">
+                <BooksHeading bn={isBengali} id="app-books-heading" />
+              </div>
+              <div className="-mr-4 ml-1.5">
+                <LibraryTree
+                  selectedBookId={selectedBook?.id ?? null}
+                  onSelectBook={setSelectedBook}
+                />
+              </div>
+            </section>
+          </div>
+        </div>
+        <div className="mt-14 space-y-14 [.app_&]:hidden">
           <AboutSection bn={isBengali} />
           <HomeFaq bn={isBengali} />
-        </div>
-
-        {/* app only: the website uses BookGrid above */}
-        <div className="hidden [.app_&]:mt-6 [.app_&]:block">
-          <aside className="rounded-lg border border-border bg-sidebar p-3 [.app_&]:border-0 [.app_&]:bg-transparent [.app_&]:p-0">
-            <h2 className="mb-2 flex items-center gap-2 px-2 text-sm font-semibold tracking-wide text-sidebar-foreground uppercase [.app_&]:px-4 [.app_&]:font-sans [.app_&]:text-xs [.app_&]:text-muted-foreground">
-              <BookOpen className="size-4" aria-hidden /> {t.contents}
-            </h2>
-            <LibraryTree selectedBookId={selectedBook?.id ?? null} onSelectBook={setSelectedBook} />
-          </aside>
         </div>
       </main>
 
@@ -468,10 +466,7 @@ function HomeFaq({ bn }: { bn: boolean }) {
       className="scroll-mt-20 border-t border-border pt-14 font-sans"
       lang={bn ? "bn" : "en"}
     >
-      <h2
-        id="faq-heading"
-        className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase"
-      >
+      <h2 id="faq-heading" className="text-xs font-semibold text-muted-foreground">
         {bn ? "সচরাচর জিজ্ঞাসা" : "Frequently asked questions"}
       </h2>
       <div className="mt-6 grid max-w-4xl gap-8 md:grid-cols-2">

@@ -13,9 +13,7 @@ const selectClass =
 function Column({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <h2 className="mb-3 font-sans text-xs font-semibold tracking-wider text-foreground uppercase">
-        {title}
-      </h2>
+      <h2 className="mb-3 font-sans text-xs font-semibold text-foreground">{title}</h2>
       <ul className="space-y-2">{children}</ul>
     </div>
   );

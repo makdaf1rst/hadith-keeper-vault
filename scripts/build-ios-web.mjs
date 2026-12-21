@@ -31,7 +31,10 @@ for (const name of ["favicon.ico", "favicon-96x96.png", "apple-touch-icon.png", 
   const source = join(publicRoot, name);
   if (await stat(source).catch(() => null)) await cp(source, join(destination, name));
 }
-await cp(join(root, "ios", "App", "DailyHadithWidget", "daily-hadith.json"), join(destination, "daily-hadith.json"));
+// postbuild writes the daily list into content/; the widget extension bundles its own copy
+const daily = join(publicRoot, "content", "daily-hadith.json");
+await cp(daily, join(destination, "daily-hadith.json"));
+await cp(daily, join(root, "ios", "App", "DailyHadithWidget", "daily-hadith.json"));
 // audio-only "save all" walks the per-book hadith and chapter lists in here
 await cp(join(publicRoot, "offline-manifest.json"), join(destination, "offline-manifest.json"));
 await run("bunx", ["cap", "sync", "ios"]);

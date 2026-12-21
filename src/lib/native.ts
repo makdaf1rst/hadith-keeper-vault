@@ -29,19 +29,6 @@ export async function copyText(value: string) {
   await Clipboard.write({ string: value });
 }
 
-function hadithFromDeepLink(value: string) {
-  try {
-    const url = new URL(value);
-    const match = url.protocol === "jamialkamil:" && url.hostname === "hadith"
-      ? url.pathname.match(/^\/(\d+)$/)
-      : null;
-    const number = match ? Number(match[1]) : 0;
-    return Number.isSafeInteger(number) && number > 0 ? number : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function openExternal(url: string) {
   if (!isNative()) {
     window.open(url, "_blank", "noopener,noreferrer");
@@ -71,21 +58,7 @@ export function startNativeApp(router: AnyRouter) {
     .then(({ SplashScreen }) => SplashScreen.hide())
     .catch(() => undefined);
 
-  const navigateDeepLink = (url: string) => {
-    const number = hadithFromDeepLink(url);
-    if (number) void router.navigate({ to: "/hadith/$number", params: { number: String(number) } });
-  };
-  void import("@capacitor/app")
-    .then(async ({ App }) => {
-      await App.addListener("appUrlOpen", ({ url }) => navigateDeepLink(url));
-      const launch = await App.getLaunchUrl();
-      if (launch?.url) navigateDeepLink(launch.url);
-    })
-    .catch(() => undefined);
-
-  void import("./daily-notifications")
-    .then(({ initializeDailyNotifications }) => initializeDailyNotifications(router))
-    .catch(() => undefined);
+  // deep links and the daily notification tap are handled in __root via native-bridge / daily-notifications
 
   // Content corrections: check on every open (launch and return from background).
   // When files changed, refetch what is on screen; module-level caches refresh on next launch.

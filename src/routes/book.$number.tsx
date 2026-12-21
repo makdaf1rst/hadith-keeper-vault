@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronRight, Search } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -264,7 +264,17 @@ function BookPage() {
                       formatBookTitle(book.data.book_number, book.data.title_en))
                     : formatBookTitle(book.data.book_number, book.data.title_en)}
                 </h1>
-                <BookAudioDownload bookId={book.data.id} bookNumber={book.data.book_number} />
+                <div className="flex flex-wrap items-center gap-1">
+                  <Link
+                    to="/search"
+                    search={{ book: book.data.book_number }}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium whitespace-nowrap text-primary transition-colors hover:bg-accent-wash focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  >
+                    <Search className="size-4" aria-hidden />
+                    {contentLanguage === "bn" ? "এই কিতাবে অনুসন্ধান" : "Search this book"}
+                  </Link>
+                  <BookAudioDownload bookId={book.data.id} bookNumber={book.data.book_number} />
+                </div>
               </div>
               {book.data.title_ar ? <p className="arabic-text">{book.data.title_ar}</p> : null}
               <IntroText

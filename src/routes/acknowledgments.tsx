@@ -96,9 +96,7 @@ function AcknowledgmentsPage() {
           <dl className="mt-8 space-y-5">
             {c.credits.map(([role, name]) => (
               <div key={role}>
-                <dt className="font-sans text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-                  {role}
-                </dt>
+                <dt className="font-sans text-xs font-semibold text-muted-foreground">{role}</dt>
                 <dd className="mt-1 text-lg font-medium text-foreground">{name}</dd>
               </div>
             ))}
@@ -113,7 +111,11 @@ function AcknowledgmentsPage() {
             {c.paragraphs.map((p) => (
               <p key={p}>{p}</p>
             ))}
-            <p lang="ar" dir="rtl" className="arabic-text py-2 text-2xl leading-loose text-foreground">
+            <p
+              lang="ar"
+              dir="rtl"
+              className="arabic-text py-2 text-2xl leading-loose text-foreground"
+            >
               {DUA_AR}
             </p>
             <p className="italic">{c.transliteration}</p>

@@ -1,7 +1,7 @@
 // Deployment sync marker: bilingual download pledge gate
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, ChevronRight, Download, FileText, Loader2, ShieldCheck } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, FileText, Loader2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -59,30 +59,27 @@ function DownloadsPage() {
 
   if (!agreed) {
     return (
-      <main className="min-h-screen bg-background px-4 py-6 sm:px-6 sm:py-10">
+      <main className="min-h-screen bg-background px-5 py-6 sm:px-6 sm:py-10">
         <section
           role="dialog"
           aria-modal="true"
           aria-labelledby="download-pledge-title"
-          className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-gold/35 bg-card shadow-xl"
+          className="mx-auto w-full max-w-2xl"
         >
-          <div className="border-b border-border bg-parchment px-5 py-5 text-center sm:px-8">
-            <div className="mx-auto mb-3 flex size-11 items-center justify-center rounded-full border border-gold/40 bg-background shadow-sm">
-              <ShieldCheck className="size-5 text-primary" aria-hidden />
-            </div>
+          <div className="border-b border-rule pb-6 text-center">
             <p className="arabic-text text-center! text-lg! leading-normal! text-primary">
               بِسْمِ اللهِ الرَّحْمٰنِ الرَّحِيْمِ
             </p>
             <h1
               id="download-pledge-title"
-              className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl"
+              className="mt-2 font-serif text-[26px] leading-tight font-medium tracking-[-0.012em] sm:text-3xl"
             >
               {bn ? "ডাউনলোডের আগে একটি আমানত ও অঙ্গীকার" : "A Trust Before You Download"}
             </h1>
           </div>
 
           {/* Phones scroll the page, not a nested box, so the floating tab bar never covers the pledge or buttons. */}
-          <div className="space-y-5 px-5 py-6 leading-7 sm:max-h-[68vh] sm:overflow-y-auto sm:px-8">
+          <div className="space-y-5 py-6 font-serif text-[17px] leading-[1.6] text-foreground">
             {bn ? (
               <>
                 <p>
@@ -107,20 +104,22 @@ function DownloadsPage() {
                   </strong>
                 </p>
 
-                <blockquote className="rounded-xl border border-gold/30 bg-accent/30 px-4 py-4">
+                <blockquote className="border-l-2 border-rule-strong pl-4">
                   <p className="font-medium">
                     “আর আমার আয়াতসমূহের বিনিময়ে সামান্য মূল্য গ্রহণ করো না।”
                   </p>
-                  <footer className="mt-1 text-sm text-muted-foreground">আল-কুরআন ২:৪১</footer>
+                  <footer className="mt-1 font-sans text-[13px] text-muted-foreground">
+                    আল-কুরআন ২:৪১
+                  </footer>
                 </blockquote>
 
-                <blockquote className="rounded-xl border border-border bg-muted/30 px-4 py-4">
+                <blockquote className="border-l-2 border-rule-strong pl-4">
                   <p className="font-medium">
                     “যে ব্যক্তি এমন জ্ঞান অর্জন করে, যা আল্লাহর সন্তুষ্টি লাভের উদ্দেশ্যে শেখা হয়,
                     কিন্তু সে তা কেবল দুনিয়ার কোনো স্বার্থ লাভের জন্য শেখে, সে কিয়ামতের দিন
                     জান্নাতের সুগন্ধও পাবে না।”
                   </p>
-                  <footer className="mt-1 text-sm text-muted-foreground">
+                  <footer className="mt-1 font-sans text-[13px] text-muted-foreground">
                     সুনান আবু দাউদ, ৩৬৬৪
                   </footer>
                 </blockquote>
@@ -139,8 +138,10 @@ function DownloadsPage() {
                   বিক্রি না করে।
                 </p>
 
-                <div className="rounded-xl border-2 border-primary/25 bg-primary/5 px-4 py-4">
-                  <p className="mb-2 font-semibold">আপনার অঙ্গীকার</p>
+                <div className="border-l-2 border-primary bg-accent-wash py-4 pr-4 pl-4">
+                  <p className="mb-2 font-sans text-[13px] font-semibold text-primary">
+                    আপনার অঙ্গীকার
+                  </p>
                   <p>
                     <strong>
                       “আল্লাহর নামে আমি অঙ্গীকার করছি যে, এই ডাউনলোড করা উপকরণ আমি অধ্যয়ন, শিক্ষা,
@@ -152,7 +153,7 @@ function DownloadsPage() {
                   </p>
                 </div>
 
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[15px] text-muted-foreground">
                   আল্লাহ এই জ্ঞানকে উপকারী করুন, আমাদের ইখলাস রক্ষা করুন, আমাদের ভুলত্রুটি ক্ষমা
                   করুন এবং এই কাজকে একমাত্র তাঁর সন্তুষ্টির জন্য কবুল করুন। আমীন।
                 </p>
@@ -179,18 +180,20 @@ function DownloadsPage() {
                   </strong>
                 </p>
 
-                <blockquote className="rounded-xl border border-gold/30 bg-accent/30 px-4 py-4">
+                <blockquote className="border-l-2 border-rule-strong pl-4">
                   <p className="font-medium">“And do not exchange My signs for a small price.”</p>
-                  <footer className="mt-1 text-sm text-muted-foreground">Qur’an 2:41</footer>
+                  <footer className="mt-1 font-sans text-[13px] text-muted-foreground">
+                    Qur’an 2:41
+                  </footer>
                 </blockquote>
 
-                <blockquote className="rounded-xl border border-border bg-muted/30 px-4 py-4">
+                <blockquote className="border-l-2 border-rule-strong pl-4">
                   <p className="font-medium">
                     “Whoever learns knowledge by which the Face of Allah is sought, but learns it
                     only to obtain some worldly gain, will not smell the fragrance of Paradise on
                     the Day of Resurrection.”
                   </p>
-                  <footer className="mt-1 text-sm text-muted-foreground">
+                  <footer className="mt-1 font-sans text-[13px] text-muted-foreground">
                     Sunan Abī Dāwūd, 3664
                   </footer>
                 </blockquote>
@@ -206,8 +209,10 @@ function DownloadsPage() {
                   taken and sold as someone else’s commercial product.
                 </p>
 
-                <div className="rounded-xl border-2 border-primary/25 bg-primary/5 px-4 py-4">
-                  <p className="mb-2 font-semibold">Your pledge</p>
+                <div className="border-l-2 border-primary bg-accent-wash py-4 pr-4 pl-4">
+                  <p className="mb-2 font-sans text-[13px] font-semibold text-primary">
+                    Your pledge
+                  </p>
                   <p>
                     <strong>
                       “By the name of Allah, I agree that I will use these downloaded materials for
@@ -218,7 +223,7 @@ function DownloadsPage() {
                   </p>
                 </div>
 
-                <p className="text-sm text-muted-foreground">
+                <p className="text-[15px] text-muted-foreground">
                   May Allah make this knowledge beneficial, preserve our sincerity, forgive our
                   shortcomings, and accept this work solely for His sake. Āmīn.
                 </p>
@@ -226,7 +231,7 @@ function DownloadsPage() {
             )}
           </div>
 
-          <div className="grid gap-3 border-t border-border bg-parchment px-5 py-5 sm:grid-cols-2 sm:px-8">
+          <div className="grid gap-3 border-t border-rule py-6 font-sans sm:grid-cols-2">
             <Button type="button" size="lg" onClick={() => setAgreed(true)} className="w-full">
               {bn ? "আমি সম্মত — ডাউনলোডে যান" : "I Agree — Continue to Downloads"}
             </Button>
@@ -246,9 +251,11 @@ function DownloadsPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
-      <h1 className="text-3xl font-semibold tracking-tight">{bn ? "ডাউনলোড" : "Downloads"}</h1>
-      <p className="mt-2 text-muted-foreground">
+    <main className="mx-auto w-full max-w-3xl px-5 py-8 font-sans sm:px-6">
+      <h1 className="font-serif text-[28px] leading-tight font-medium tracking-[-0.01em] text-foreground">
+        {bn ? "ডাউনলোড" : "Downloads"}
+      </h1>
+      <p className="mt-2 text-[15px] text-muted-foreground">
         {bn
           ? "প্রতিটি নথিতে আরবি ও বাংলা থাকবে (বর্তমান ভাষা)।"
           : "Each document contains Arabic and English (your current language)."}
@@ -256,26 +263,18 @@ function DownloadsPage() {
 
       <GetTheAppButtons />
 
-      <section className="mt-6 overflow-hidden rounded-xl border border-gold/40 bg-parchment shadow-sm">
-        <h2 className="px-5 pt-5 text-lg font-semibold">
+      <section className="mt-10 border-t border-rule pt-6 font-sans">
+        <h2 className="font-serif text-[22px] leading-tight font-medium tracking-[-0.01em] text-foreground pb-3">
           {bn ? "অডিওসহ অফলাইনে পড়ুন ও শুনুন" : "Read and Listen Offline, With Audio"}
         </h2>
         <OfflineLibrarySettings />
       </section>
 
-      <div className="mt-6">
-        <AudioDownloadMenu />
-      </div>
+      <AudioDownloadMenu />
+      <CompleteLibraryDownload bn={bn} />
+      <DownloadList bn={bn} />
 
-      <div className="mt-6">
-        <CompleteLibraryDownload bn={bn} />
-      </div>
-
-      <div className="mt-6">
-        <DownloadList bn={bn} />
-      </div>
-
-      <div className="mt-8">
+      <div className="mt-10">
         <Link to="/" className="text-sm text-primary underline-offset-4 hover:underline">
           {bn ? "← গ্রন্থাগারে ফিরে যান" : "← Back to the Library"}
         </Link>
@@ -328,11 +327,11 @@ function CompleteLibraryDownload({ bn }: { bn: boolean }) {
   }
 
   return (
-    <section className="rounded-xl border border-gold/40 bg-parchment p-5 shadow-sm">
-      <h2 className="text-lg font-semibold">
+    <section className="mt-10 border-t border-rule pt-6 font-sans">
+      <h2 className="font-serif text-[22px] leading-tight font-medium tracking-[-0.01em] text-foreground">
         {bn ? "সম্পূর্ণ গ্রন্থাগার অফলাইনে সংরক্ষণ" : "Save the Complete Library Offline"}
       </h2>
-      <p className="mt-2 text-sm text-muted-foreground">
+      <p className="mt-1.5 text-[15px] text-muted-foreground">
         {bn
           ? "৬৬টি কিতাব ও ১৬,৫৪৬টি হাদীস একটি ZIP ফাইলে। আরবি, ইংরেজি ও বাংলা লেখা; কিতাব ও মাজমূ‘ অনুযায়ী সাজানো। অডিওর জন্য উপরের অংশটি ব্যবহার করুন। ZIP খুলে START-HERE.html থেকে পড়ুন।"
           : "All 66 Kitābs and 16,546 hadith in one ZIP, with Arabic, English and Bengali text organized by Kitāb and collection. For audio, use the section above. Extract the ZIP and open START-HERE.html to read offline."}
@@ -383,7 +382,10 @@ function DownloadList({ bn }: { bn: boolean }) {
   }, [books.data, q]);
 
   return (
-    <div className="space-y-3">
+    <section className="mt-10 border-t border-rule pt-6 font-sans space-y-4">
+      <h2 className="font-serif text-[22px] leading-tight font-medium tracking-[-0.01em] text-foreground">
+        {bn ? "কিতাব অনুযায়ী" : "By Kitāb"}
+      </h2>
       <Input
         placeholder={bn ? "কিতাব নম্বর বা নাম দিয়ে খুঁজুন" : "Filter by Kitāb number or title"}
         value={q}
@@ -391,12 +393,12 @@ function DownloadList({ bn }: { bn: boolean }) {
         aria-label="Filter Kitābs"
       />
       {books.isLoading ? <p className="text-muted-foreground">Loading…</p> : null}
-      <ul className="space-y-2">
+      <ul className="border-t border-rule">
         {filtered.map((book) => (
           <BookRow key={book.id} book={book} bn={bn} />
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 
@@ -413,33 +415,36 @@ function BookRow({ book, bn }: { book: Book; bn: boolean }) {
   const list = [...(collections.data ?? [])].sort((a, b) => a.sort_order - b.sort_order);
 
   return (
-    <li className="rounded-lg border bg-card shadow-sm">
+    <li className="border-b border-rule">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 p-4 text-left"
+        className="flex min-h-[56px] w-full items-center gap-2.5 py-2.5 pr-1 text-left transition-colors hover:bg-accent-wash focus-visible:bg-accent-wash focus-visible:outline-none"
       >
         {open ? (
-          <ChevronDown className="size-4 shrink-0" />
+          <ChevronDown className="size-4 shrink-0 text-ink-3" />
         ) : (
-          <ChevronRight className="size-4 shrink-0" />
+          <ChevronRight className="size-4 shrink-0 text-ink-3" />
         )}
-        <span className="flex-1 font-medium">{title}</span>
+        <span className="flex-1 font-serif text-[17px] leading-tight text-foreground">{title}</span>
         {book.title_ar ? (
-          <span className="arabic-text hidden text-base sm:inline" dir="rtl">
+          <span
+            className="hidden font-arabic text-[19px] leading-snug text-ink-2 sm:inline"
+            dir="rtl"
+          >
             {book.title_ar}
           </span>
         ) : null}
       </button>
       {open ? (
-        <div className="border-t px-4 py-3">
+        <div className="pb-4 pl-6">
           {collections.isLoading ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : list.length === 0 ? (
             <BabList book={book} bn={bn} />
           ) : (
-            <ul className="space-y-2">
+            <ul className="border-t border-rule">
               {list.map((c) => (
                 <CollectionRow key={c.id} book={book} collection={c} bn={bn} />
               ))}
@@ -470,20 +475,20 @@ function CollectionRow({
     ? structure.data?.collections.find((c) => c.id === collection.id)?.title_bn
     : null;
   return (
-    <li className="rounded-md border bg-background">
+    <li className="border-b border-rule last:border-b-0">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex w-full items-start gap-2 p-3 text-left"
+        className="flex min-h-11 w-full items-start gap-2 py-2.5 pr-1 text-left transition-colors hover:bg-accent-wash focus-visible:bg-accent-wash focus-visible:outline-none"
       >
         {open ? (
-          <ChevronDown className="mt-0.5 size-4 shrink-0" />
+          <ChevronDown className="mt-0.5 size-4 shrink-0 text-ink-3" />
         ) : (
-          <ChevronRight className="mt-0.5 size-4 shrink-0" />
+          <ChevronRight className="mt-0.5 size-4 shrink-0 text-ink-3" />
         )}
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">{bnTitle || collection.title_en}</span>
+          <span className="block text-[15px] font-medium">{bnTitle || collection.title_en}</span>
           {collection.title_ar ? (
             <span className="arabic-text block text-sm" dir="rtl">
               {collection.title_ar}
@@ -492,7 +497,7 @@ function CollectionRow({
         </span>
       </button>
       {open ? (
-        <div className="border-t px-3 py-3">
+        <div className="pb-3 pl-6">
           <BabList book={book} collection={collection} bn={bn} />
         </div>
       ) : null}
@@ -546,7 +551,7 @@ function BabList({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2 rounded-md border border-gold/30 bg-parchment p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 border-l-2 border-primary bg-accent-wash py-3 pr-3 pl-3.5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm font-semibold">
           {collection
             ? bn
@@ -574,7 +579,7 @@ function BabList({
             {filtered.map((c) => (
               <li
                 key={c.id}
-                className="flex flex-col gap-2 border-b pb-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 border-b border-rule pb-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0">
                   <p className="text-sm">{labelFor(c)}</p>

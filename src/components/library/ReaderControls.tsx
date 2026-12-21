@@ -1,4 +1,4 @@
-import { BookOpenText, Minus, Plus, Type, X } from "lucide-react";
+import { ALargeSmall, BookOpenText, Minus, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -51,20 +51,21 @@ export function Stepper({
   );
 }
 
+// same as SiteHeader's headerIconBtn (SiteHeader imports Stepper from here, so no import back)
+const headerIconBtn =
+  "inline-flex size-11 items-center justify-center rounded-xl text-ink-2 transition-colors hover:bg-accent-wash hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:bg-accent-wash data-[state=open]:text-foreground";
+
 export function ReaderControls({ settings, update }: Props) {
   const { interfaceLanguage } = useLanguage();
   const bn = interfaceLanguage === "bn";
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center font-sans">
       <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="outline" size="sm" className="web:rounded-full" aria-label={bn ? "লেখার আকার" : "Text size"}>
-            <Type className="size-4" />
-            <span className="hidden sm:inline">{bn ? "লেখার আকার" : "Text size"}</span>
-          </Button>
+        <PopoverTrigger className={headerIconBtn} aria-label={bn ? "লেখার আকার" : "Text size"}>
+          <ALargeSmall className="size-6" strokeWidth={1.6} aria-hidden />
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-72 space-y-3">
+        <PopoverContent align="end" className="w-72 space-y-3 font-sans">
           <Stepper
             label={bn ? "আরবি" : "Arabic"}
             value={settings.arabicScale}
@@ -84,25 +85,24 @@ export function ReaderControls({ settings, update }: Props) {
           </Button>
         </PopoverContent>
       </Popover>
-      <Button
-        variant={settings.readerMode ? "default" : "outline"}
-        size="sm"
-        className="web:rounded-full"
+      <button
+        type="button"
+        className={`${headerIconBtn} aria-pressed:bg-accent-wash aria-pressed:text-primary`}
         aria-pressed={settings.readerMode}
-        aria-label={bn ? "রিডার মোড" : "Reader mode"}
-        onClick={() => update({ readerMode: !settings.readerMode })}
-      >
-        {settings.readerMode ? <X className="size-4" /> : <BookOpenText className="size-4" />}
-        <span className="hidden sm:inline">
-          {settings.readerMode
+        aria-label={
+          settings.readerMode
             ? bn
               ? "রিডার মোড বন্ধ"
               : "Exit reader mode"
             : bn
               ? "রিডার মোড"
-              : "Reader mode"}
-        </span>
-      </Button>
+              : "Reader mode"
+        }
+        title={bn ? "রিডার মোড" : "Reader mode"}
+        onClick={() => update({ readerMode: !settings.readerMode })}
+      >
+        <BookOpenText className="size-[22px]" strokeWidth={1.6} aria-hidden />
+      </button>
     </div>
   );
 }

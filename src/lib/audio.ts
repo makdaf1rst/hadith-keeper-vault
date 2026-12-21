@@ -6,6 +6,7 @@
  */
 import type { ContentLanguage } from "@/lib/language";
 import {
+  fetchAudioNeighbour,
   fetchChapterFirstHadith,
   fetchChapterNeighbours,
   fetchNeighbours,
@@ -20,6 +21,13 @@ export const MB_PER_CHAPTER = 0.14;
 export const LAST_HADITH = 16546;
 const CACHE = "jk-audio";
 const PARALLEL = 4;
+
+/** Runs the workers and resolves only once every one has stopped, so nothing writes state after a pause. */
+export async function runWorkers(count: number, worker: () => Promise<void>) {
+  const results = await Promise.allSettled(Array.from({ length: count }, worker));
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+}
 
 export const audioUrl = (n: number, lang: ContentLanguage) => `${AUDIO_BASE}/${lang}/${n}.mp3`;
 export const chapterAudioUrl = (id: string, lang: ContentLanguage) =>
@@ -42,11 +50,14 @@ export function nextTrack(track: AudioTrack, dir: 1 | -1): AudioTrack | null {
 
 /**
  * The next clip in the pages' reading order, so chapters are read out between hadiths.
- * ponytail: loads the whole book file (up to 14 MB, book 60); a small prebuilt index if that hurts.
+ * The build writes compact 50-hadith neighbour shards, keeping playback off book-sized JSON.
+ * Without them (vite dev) it falls back to the whole book file, up to 14 MB for book 60.
  */
 export async function adjacentTrack(track: AudioTrack, dir: 1 | -1): Promise<AudioTrack | null> {
   const { lang } = track;
   try {
+    const shard = await fetchAudioNeighbour(track, dir).catch(() => undefined);
+    if (shard !== undefined) return shard ? { ...shard, lang, dir } : null;
     const { previous, next } = await (track.chapter
       ? fetchChapterNeighbours(track.chapter, true)
       : fetchNeighbours(track.n, true));
@@ -102,6 +113,7 @@ export async function saveBook(
   lang: ContentLanguage,
   onProgress: (done: number, total: number) => void,
   signal: AbortSignal,
+  parallel = PARALLEL,
 ) {
   if (!hasCache()) throw new Error("This browser can't save audio for offline use.");
   const needed = (numbers.length * MB_PER_HADITH + chapters.length * MB_PER_CHAPTER) * 1e6;
@@ -129,7 +141,7 @@ export async function saveBook(
       onProgress(++done, urls.length);
     }
   };
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  await runWorkers(parallel, worker);
   setBookSaved(book, lang, true);
 }
 
