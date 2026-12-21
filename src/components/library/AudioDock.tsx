@@ -8,6 +8,7 @@ import {
   Headphones,
   Pause,
   Play,
+  Repeat2,
   RotateCcw,
   RotateCw,
   SkipBack,
@@ -36,7 +37,7 @@ import {
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
 import type { BengaliStructureFile } from "@/lib/bengali-translations";
 import { cleanNumberedTitle } from "@/lib/display-titles";
-import type { ContentLanguage } from "@/lib/language";
+import { useLanguage, type ContentLanguage } from "@/lib/language";
 import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
 import { recordPracticeListening } from "@/lib/practice";
 import { recordHadithHistory } from "@/lib/record-hadith";
@@ -148,9 +149,12 @@ export function AudioDock() {
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [open, setOpen] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const [upNext, setUpNext] = useState<Track[]>([]);
   const history = useReadingHistory();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { setContentLanguage } = useLanguage();
 
   function goToPage(t: Track) {
     if (t.book) void navigate({ to: "/book/$number", params: { number: String(t.book) } });
@@ -250,6 +254,11 @@ export function AudioDock() {
 
   function onEnded() {
     flushHeard();
+    if (repeat && !state.track?.chapter && !state.track?.book && el) {
+      el.currentTime = 0;
+      void el.play().catch(() => {});
+      return;
+    }
     gap.current = window.setTimeout(() => void step(1), GAP_MS);
   }
 
@@ -285,6 +294,32 @@ export function AudioDock() {
       // storage blocked: speed still applies for this session
     }
   }
+
+  function chooseVoice(lang: ContentLanguage) {
+    if (!track || track.lang === lang) return;
+    setContentLanguage(lang);
+    set({ track: { ...track, lang } });
+  }
+
+  useEffect(() => {
+    if (!open || !track) return;
+    let active = true;
+    setUpNext([]);
+    void (async () => {
+      const tracks: Track[] = [];
+      let cursor = track;
+      for (let index = 0; index < 3; index += 1) {
+        const next = await adjacentTrack(cursor, 1);
+        if (!next) break;
+        tracks.push(next);
+        cursor = next;
+      }
+      if (active) setUpNext(tracks);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [open, track]);
 
   const bn = track?.lang === "bn";
   const say = (en: string, b: string) => (bn ? b : en);
@@ -325,6 +360,11 @@ export function AudioDock() {
       .filter(Boolean)
       .join(" · "),
     voice: say("English voice", "বাংলা কণ্ঠ"),
+  };
+  const trackTitle = (item: Track) => {
+    if (item.book) return say("Book introduction", "কিতাবের ভূমিকা");
+    if (item.chapter) return say("Chapter introduction", "অধ্যায়ের ভূমিকা");
+    return `${say("Hadith", "হাদিস")} ${digits(item.n)}`;
   };
   const progress = duration ? Math.min(100, (time / duration) * 100) : 0;
   const playIcon = (size: string) =>
@@ -470,6 +510,31 @@ export function AudioDock() {
                   <h2 className="mt-1 font-serif text-[26px] leading-[1.14] font-medium tracking-[-0.014em]">
                     {label.title}
                   </h2>
+                  <div className="mt-5 flex min-h-11 items-center justify-between gap-3 border-y border-rule py-1.5">
+                    <span className="text-[13px] font-medium text-ink-2">
+                      {say("Narration", "বর্ণনা")}
+                    </span>
+                    <div
+                      role="group"
+                      aria-label={say("Narration language", "বর্ণনার ভাষা")}
+                      className="flex rounded-lg bg-accent-wash p-0.5"
+                    >
+                      {(["en", "bn"] as const).map((lang) => {
+                        const selected = track.lang === lang;
+                        return (
+                          <button
+                            key={lang}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => chooseVoice(lang)}
+                            className={`min-h-10 rounded-md px-3 text-[13px] font-medium transition-colors ${selected ? "bg-background text-foreground shadow-sm" : "text-ink-2 hover:text-foreground"} ${focusRing}`}
+                          >
+                            {lang === "en" ? say("English", "ইংরেজি") : say("Bengali", "বাংলা")}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="px-[26px] pt-5">
@@ -536,7 +601,43 @@ export function AudioDock() {
                   </button>
                 </div>
 
-                <div className="mx-[26px] mt-5 flex items-center justify-between border-t border-rule pt-2">
+                {upNext.length ? (
+                  <section
+                    className="mx-[26px] mt-5 border-t border-rule pt-3"
+                    aria-labelledby="up-next-heading"
+                  >
+                    <h3 id="up-next-heading" className="text-[13px] font-medium text-ink-2">
+                      {say("Up next", "এর পরে")}
+                    </h3>
+                    <ol className="mt-1.5 divide-y divide-rule">
+                      {upNext.map((item, index) => (
+                        <li key={`${item.n}-${item.chapter ?? "hadith"}-${index}`}>
+                          <button
+                            type="button"
+                            onClick={() => set({ track: { ...item, dir: 1 } })}
+                            className={`flex min-h-11 w-full items-center gap-3 py-1 text-left transition-colors hover:text-primary ${focusRing}`}
+                            aria-label={`${say("Play", "চালান")} ${trackTitle(item)}`}
+                          >
+                            <span className="w-5 text-center text-[12.5px] tabular-nums text-muted-foreground">
+                              {digits(index + 1)}
+                            </span>
+                            <span className="min-w-0 flex-1 truncate font-serif text-[15px]">
+                              {trackTitle(item)}
+                            </span>
+                            <Play
+                              className="size-4 shrink-0 text-primary"
+                              fill="currentColor"
+                              strokeWidth={0}
+                              aria-hidden
+                            />
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                ) : null}
+
+                <div className="mx-[26px] mt-5 flex flex-wrap items-center justify-between gap-x-2 border-t border-rule pt-2">
                   <DropdownMenu>
                     <DropdownMenuTrigger
                       className={`${textButton} tabular-nums`}
@@ -556,6 +657,19 @@ export function AudioDock() {
                       </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
+                  <button
+                    type="button"
+                    aria-pressed={repeat}
+                    disabled={!!(track.chapter || track.book)}
+                    aria-label={`${say("Repeat", "পুনরাবৃত্তি")}: ${repeat ? say("This hadith", "এই হাদিস") : say("Off", "বন্ধ")}`}
+                    onClick={() => setRepeat((value) => !value)}
+                    className={`${textButton} disabled:opacity-35 ${repeat ? "text-primary" : ""}`}
+                  >
+                    <Repeat2 aria-hidden />
+                    {repeat
+                      ? say("Repeat · this hadith", "পুনরাবৃত্তি · এই হাদিস")
+                      : say("Repeat · off", "পুনরাবৃত্তি · বন্ধ")}
+                  </button>
                   <button type="button" className={textButton} onClick={close}>
                     <X aria-hidden />
                     {say("Close player", "প্লেয়ার বন্ধ করুন")}
