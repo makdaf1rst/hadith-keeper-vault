@@ -87,7 +87,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
 }
 
 const FONTS_CSS =
-  "https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400..700;1,400..700&family=Inter:wght@400..700&display=swap";
+  "https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Newsreader:ital,opsz,wght@0,6..72,300..600;1,6..72,300..500&family=Noto+Serif+Bengali:wght@400;500&family=Source+Sans+3:wght@400;500;600&display=swap";
 // A script-inserted stylesheet doesn't hold up first render the way a <link> in the markup does:
 // text paints in the fallback font and swaps when the web fonts arrive (display=swap).
 // React 19 hydration skips head nodes it didn't render, so this tag is left alone.
@@ -141,7 +141,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
-const themeInitScript = `(function(){try{var t=localStorage.getItem("jami-theme");if(!t||t==="system"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}var e=document.documentElement;e.classList.remove("dark","sepia","soft-gray","green","warm-night","black");if(t==="dark")e.classList.add("dark");if(t==="sepia")e.classList.add("sepia");if(t==="soft-gray")e.classList.add("soft-gray");if(t==="green")e.classList.add("green");if(t==="warm-night")e.classList.add("dark","warm-night");if(t==="black")e.classList.add("dark","black");}catch(e){}try{var q=location.search;if(/[?&]app=1/.test(q))localStorage.setItem("jami-app-preview","1");if(/[?&]app=0/.test(q))localStorage.removeItem("jami-app-preview");var c=window.Capacitor;if((c&&c.isNativePlatform&&c.isNativePlatform())||localStorage.getItem("jami-app-preview"))document.documentElement.classList.add("app");}catch(e){}})();`;
+// retired-theme map mirrors RETIRED_THEMES in src/lib/theme.ts
+const themeInitScript = `(function(){try{var t=localStorage.getItem("jami-theme");var m={"soft-gray":"light",green:"light","warm-night":"dark",black:"dark"};if(t&&Object.prototype.hasOwnProperty.call(m,t)){t=m[t];localStorage.setItem("jami-theme",t);}if(!t||t==="system"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}var e=document.documentElement;e.classList.remove("dark","sepia");if(t==="dark")e.classList.add("dark");if(t==="sepia")e.classList.add("sepia");}catch(e){}try{var q=location.search;if(/[?&]app=1/.test(q))localStorage.setItem("jami-app-preview","1");if(/[?&]app=0/.test(q))localStorage.removeItem("jami-app-preview");var c=window.Capacitor;if((c&&c.isNativePlatform&&c.isNativePlatform())||localStorage.getItem("jami-app-preview"))document.documentElement.classList.add("app");}catch(e){}})();`;
 // "app" class = running inside the Capacitor shell (or ?app=1 preview); app-only UI keys off it in CSS so desktop never flashes it
 
 function RootShell({ children }: { children: ReactNode }) {
@@ -176,7 +177,7 @@ function RootComponent() {
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         {/* app only: bottom padding keeps page content clear of the fixed TabBar */}
         <SiteHeader />
-        <div className="[.app_&]:pb-[calc(5rem+env(safe-area-inset-bottom))]">
+        <div className="[.app_&]:pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
           <Outlet />
         </div>
         <SiteFooter />

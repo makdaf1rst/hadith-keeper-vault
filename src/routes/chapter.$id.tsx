@@ -5,14 +5,18 @@ import type { ReactNode } from "react";
 
 import { ChapterListenButton } from "@/components/library/HadithAudio";
 import { IntroText } from "@/components/library/IntroText";
-import { buttonVariants } from "@/components/ui/button";
-import { ReaderSubBar, subBarBack, subBarPill } from "@/components/library/ReaderSubBar";
+import { pageLink, ReaderSubBar, subBarBack, subBarPill } from "@/components/library/ReaderSubBar";
 import { fetchBengaliStructure } from "@/lib/bengali-translations";
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
-import { formatBookTitle, formatChapterTitle } from "@/lib/display-titles";
+import {
+  cleanArabicBookTitle,
+  cleanNumberedTitle,
+  formatBookTitle,
+  formatChapterTitle,
+} from "@/lib/display-titles";
 import { fetchChapterContext, fetchChapterNeighbours, type ReadingTarget } from "@/lib/library-api";
 import { useInterfaceText, useLanguage } from "@/lib/language";
-import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
+import { toBengaliDigits } from "@/lib/normalize";
 import { makeBreadcrumbList, SITE_ORIGIN, sourceExcerpt, WORK_NAME } from "@/lib/seo";
 
 export const Route = createFileRoute("/chapter/$id")({
@@ -69,21 +73,31 @@ export const Route = createFileRoute("/chapter/$id")({
   component: ChapterReadingPage,
 });
 
+const appHeaderButton =
+  "inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-ink-2 transition-colors hover:bg-accent-wash hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+
 function ReadingLink({
   target,
   children,
   className,
+  "aria-label": ariaLabel,
 }: {
   target: ReadingTarget;
   children: ReactNode;
   className?: string;
+  "aria-label"?: string;
 }) {
   return target.kind === "hadith" ? (
-    <Link to="/hadith/$number" params={{ number: String(target.number) }} className={className}>
+    <Link
+      to="/hadith/$number"
+      params={{ number: String(target.number) }}
+      className={className}
+      aria-label={ariaLabel}
+    >
       {children}
     </Link>
   ) : (
-    <Link to="/chapter/$id" params={{ id: target.id }} className={className}>
+    <Link to="/chapter/$id" params={{ id: target.id }} className={className} aria-label={ariaLabel}>
       {children}
     </Link>
   );
@@ -158,22 +172,37 @@ function ChapterReadingPage() {
     /^chapter$/i.test((context.data.chapter.title_en ?? "").trim()) &&
     /introduction/i.test(context.data.collection?.title_en ?? "");
 
+  const digits = (n: number) => (isBengali ? toBengaliDigits(n) : String(n));
+  const neighbourLabel = (target: ReadingTarget, prefix: string) =>
+    target.kind === "chapter"
+      ? String(targetLabel(target, isBengali, t.chapter))
+      : `${prefix}: ${targetLabel(target, isBengali, t.chapter)}`;
+  const shown = (value: string) => (isBengali ? toBengaliDigits(value) : value);
   const chapterTitle = context.data?.chapter
     ? contentLanguage === "bn" && bengaliChapter?.title_bn
-      ? toBengaliDigits(bengaliChapter.title_bn)
+      ? shown(cleanNumberedTitle(bengaliChapter.title_bn, "chapter"))
       : isIntroductionChapter
         ? contentLanguage === "bn"
           ? "ভূমিকা"
           : "Introduction"
-        : contentLanguage === "bn"
-          ? toBengaliDigits(
-              formatChapterTitle(
-                context.data.chapter.chapter_number,
-                context.data.chapter.title_en,
-              ),
-            )
-          : formatChapterTitle(context.data.chapter.chapter_number, context.data.chapter.title_en)
+        : shown(cleanNumberedTitle(context.data.chapter.title_en, "chapter")) || t.chapter
     : t.chapter;
+  const book = context.data?.book;
+  const bookName = book
+    ? shown(
+        cleanNumberedTitle(
+          (isBengali ? getBengaliBookTitle(book.book_number) : null) ?? book.title_en,
+          "book",
+        ),
+      )
+    : null;
+  const collectionName =
+    shown(
+      cleanNumberedTitle(
+        (isBengali ? bengaliCollection?.title_bn : null) ?? context.data?.collection?.title_en,
+        "chapter",
+      ),
+    ) || null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -201,87 +230,83 @@ function ChapterReadingPage() {
           </>
         }
       />
-      <header className="hidden border-b border-border bg-parchment [.app_&]:block">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 pt-16 pb-4 sm:px-6 sm:pt-4 [.app_&]:max-w-2xl">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"
-          >
-            <ArrowLeft className="size-4" /> {t.library}
+      <header className="hidden border-b border-rule bg-background font-sans [.app_&]:block">
+        <div className="mx-auto flex h-[50px] max-w-2xl items-center gap-1 px-1">
+          <Link to="/" className={appHeaderButton} aria-label={t.library}>
+            <ChevronLeft className="size-6" strokeWidth={1.6} aria-hidden />
           </Link>
-          <div className="flex items-center gap-2">
-            {neighbours.data?.previous ? (
-              <ReadingLink
-                target={neighbours.data.previous}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <ChevronLeft className="size-4 shrink-0" />
-                <span>{targetLabel(neighbours.data.previous, isBengali, t.chapter)}</span>
-              </ReadingLink>
-            ) : null}
-            {neighbours.data?.next ? (
-              <ReadingLink
-                target={neighbours.data.next}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <span>{targetLabel(neighbours.data.next, isBengali, t.chapter)}</span>
-                <ChevronRight className="size-4 shrink-0" />
-              </ReadingLink>
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-serif text-[15px] leading-tight font-medium text-foreground">
+              {bookName ?? t.library}
+            </p>
+            {context.data?.book ? (
+              <p className="mt-0.5 text-[12px] leading-tight text-muted-foreground">
+                {isBengali ? "কিতাব" : "Book"} {digits(context.data.book.book_number)}
+              </p>
             ) : null}
           </div>
+          {neighbours.data?.previous ? (
+            <ReadingLink
+              target={neighbours.data.previous}
+              className={appHeaderButton}
+              aria-label={neighbourLabel(neighbours.data.previous, t.previousHadith)}
+            >
+              <ChevronLeft className="size-5" strokeWidth={1.6} aria-hidden />
+            </ReadingLink>
+          ) : null}
+          {neighbours.data?.next ? (
+            <ReadingLink
+              target={neighbours.data.next}
+              className={appHeaderButton}
+              aria-label={neighbourLabel(neighbours.data.next, t.nextHadith)}
+            >
+              <ChevronRight className="size-5" strokeWidth={1.6} aria-hidden />
+            </ReadingLink>
+          ) : null}
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 [.app_&]:max-w-2xl">
+      <main className="mx-auto max-w-4xl px-4 pt-6 pb-8 sm:px-6 [.app_&]:max-w-2xl">
         {context.isLoading ? <p className="text-muted-foreground">{t.loading}</p> : null}
         {!context.isLoading && !context.data ? (
           <p className="text-destructive">Chapter information could not be loaded.</p>
         ) : null}
 
         {context.data ? (
-          <div className="space-y-4">
-            <article className="rounded-lg border border-border bg-card shadow-sm web:rounded-2xl web:shadow-xs">
-              <header className="border-b border-border bg-parchment px-4 py-4 sm:px-6">
-                <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  {t.chapter}
-                </p>
-                <div className="mt-1 flex items-start justify-between gap-3">
-                  <h1 className="min-w-0 text-xl font-semibold text-foreground">{chapterTitle}</h1>
-                  <ChapterListenButton chapterId={context.data.chapter.id} className="shrink-0" />
+          <>
+            <article>
+              <header className="font-sans">
+                {bookName || collectionName ? (
+                  <p className="text-[13px] leading-snug text-muted-foreground">
+                    {[bookName, collectionName].filter(Boolean).join(" · ")}
+                  </p>
+                ) : null}
+                {context.data.chapter.chapter_number != null ? (
+                  <p className="mt-3 text-[13px] leading-none text-muted-foreground">
+                    {t.chapter} {digits(context.data.chapter.chapter_number)}
+                  </p>
+                ) : null}
+                <div className="mt-2 flex items-start justify-between gap-3">
+                  <h1
+                    lang={isBengali ? "bn" : undefined}
+                    className="min-w-0 font-serif text-[25px] leading-[1.15] font-medium tracking-[-0.012em] text-foreground"
+                  >
+                    {chapterTitle}
+                  </h1>
+                  <ChapterListenButton
+                    chapterId={context.data.chapter.id}
+                    className="-me-2.5 -mt-2 size-11 shrink-0 rounded-full border-transparent bg-transparent text-ink-2 shadow-none hover:bg-accent-wash aria-pressed:text-primary [&_svg]:size-[21px]"
+                  />
                 </div>
                 {context.data.chapter.title_ar ? (
-                  <p className="arabic-text mt-2 text-xl! text-foreground">
-                    {context.data.chapter.chapter_number != null
-                      ? `${toArabicIndicDigits(context.data.chapter.chapter_number)}. `
-                      : ""}
-                    {context.data.chapter.title_ar}
-                  </p>
-                ) : null}
-                {context.data.book ? (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    {contentLanguage === "bn"
-                      ? toBengaliDigits(
-                          getBengaliBookTitle(context.data.book.book_number) ??
-                            formatBookTitle(
-                              context.data.book.book_number,
-                              context.data.book.title_en,
-                            ),
-                        )
-                      : formatBookTitle(context.data.book.book_number, context.data.book.title_en)}
-                  </p>
-                ) : null}
-                {context.data.collection?.title_en ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {contentLanguage === "bn"
-                      ? toBengaliDigits(
-                          bengaliCollection?.title_bn ?? context.data.collection.title_en,
-                        )
-                      : context.data.collection.title_en}
+                  <p lang="ar" className="arabic-text mt-1 text-[20px]! leading-[1.6]! text-ink-2">
+                    {cleanArabicBookTitle(context.data.chapter.title_ar)}
                   </p>
                 ) : null}
               </header>
-              <div className="px-4 py-6 sm:px-6">
+              <div className="mt-5 border-t border-rule pt-5 pb-8">
                 <IntroText
+                  className="rounded-none border-0 bg-transparent p-0"
                   intro={context.data.chapter}
                   bengaliIntro={bengaliChapter}
                   label={t.chapterIntroduction}
@@ -291,18 +316,11 @@ function ChapterReadingPage() {
 
             <nav
               aria-label={t.hadithNavigation}
-              className="grid grid-cols-2 gap-3 border-t border-border pt-6"
+              className="-mx-4 grid grid-cols-2 border-y border-rule font-sans sm:-mx-6"
             >
               {neighbours.data?.previous ? (
-                <ReadingLink
-                  target={neighbours.data.previous}
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "lg",
-                    className: "w-full justify-start px-4 sm:px-6 web:rounded-full",
-                  })}
-                >
-                  <ChevronLeft className="size-5 shrink-0" />
+                <ReadingLink target={neighbours.data.previous} className={pageLink}>
+                  <ChevronLeft className="size-5 shrink-0" strokeWidth={1.6} aria-hidden />
                   <span className="truncate">
                     {neighbours.data.previous.kind === "chapter"
                       ? targetLabel(neighbours.data.previous, isBengali, t.chapter)
@@ -315,24 +333,20 @@ function ChapterReadingPage() {
               {neighbours.data?.next ? (
                 <ReadingLink
                   target={neighbours.data.next}
-                  className={buttonVariants({
-                    variant: "outline",
-                    size: "lg",
-                    className: "w-full justify-end px-4 sm:px-6 web:rounded-full",
-                  })}
+                  className={`${pageLink} justify-end border-s border-rule text-end`}
                 >
                   <span className="truncate">
                     {neighbours.data.next.kind === "chapter"
                       ? targetLabel(neighbours.data.next, isBengali, t.chapter)
                       : `${t.nextHadith} ${targetLabel(neighbours.data.next, isBengali, t.chapter)}`}
                   </span>
-                  <ChevronRight className="size-5 shrink-0" />
+                  <ChevronRight className="size-5 shrink-0" strokeWidth={1.6} aria-hidden />
                 </ReadingLink>
               ) : (
                 <span />
               )}
             </nav>
-          </div>
+          </>
         ) : null}
       </main>
     </div>

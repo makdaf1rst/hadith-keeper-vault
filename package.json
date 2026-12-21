@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "check:audio": "bun scripts/check-audio-steps.ts",
+    "check:practice": "bun scripts/check-practice.ts",
     "format": "prettier --write .",
     "cap:sync": "cap sync",
     "cap:ios": "cap open ios",

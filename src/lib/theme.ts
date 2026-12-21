@@ -1,27 +1,26 @@
 import { useEffect, useState } from "react";
 
-export type Theme =
-  "system" | "light" | "sepia" | "soft-gray" | "green" | "dark" | "warm-night" | "black";
+export type Theme = "system" | "light" | "sepia" | "dark";
 
 const STORAGE_KEY = "jami-theme";
 const EVENT = "jami-theme-change";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-// swatch = the theme's --background in styles.css, so the picker previews the real page color
+// swatch = the theme's --paper in styles.css, so the picker previews the real page color
 export const THEMES: Array<{ value: Theme; label: string; swatch: string }> = [
-  {
-    value: "system",
-    label: "System",
-    swatch: "linear-gradient(135deg, oklch(0.978 0.011 85) 50%, oklch(0.19 0.014 60) 50%)",
-  },
-  { value: "light", label: "Light", swatch: "oklch(0.978 0.011 85)" },
-  { value: "sepia", label: "Sepia", swatch: "oklch(0.94 0.03 82)" },
-  { value: "soft-gray", label: "Soft Gray", swatch: "oklch(0.94 0.006 250)" },
-  { value: "green", label: "Green", swatch: "oklch(0.945 0.018 145)" },
-  { value: "dark", label: "Dark", swatch: "oklch(0.19 0.014 60)" },
-  { value: "warm-night", label: "Warm Night", swatch: "oklch(0.16 0.025 55)" },
-  { value: "black", label: "Black", swatch: "oklch(0.08 0 0)" },
+  { value: "system", label: "System", swatch: "linear-gradient(135deg, #f3eee2 50%, #111613 50%)" },
+  { value: "light", label: "Light", swatch: "#f3eee2" },
+  { value: "sepia", label: "Sepia", swatch: "#efe4cc" },
+  { value: "dark", label: "Dark", swatch: "#111613" },
 ];
+
+// themes removed in the Manuscript redesign; keep in sync with themeInitScript in __root.tsx
+const RETIRED_THEMES: Record<string, Theme> = {
+  "soft-gray": "light",
+  green: "light",
+  "warm-night": "dark",
+  black: "dark",
+};
 
 function isTheme(value: string | null): value is Theme {
   return THEMES.some((item) => item.value === value);
@@ -31,7 +30,14 @@ function isTheme(value: string | null): value is Theme {
 function readStoredTheme(): Theme {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return isTheme(stored) ? stored : "system";
+    if (isTheme(stored)) return stored;
+    const migrated =
+      stored && Object.prototype.hasOwnProperty.call(RETIRED_THEMES, stored)
+        ? RETIRED_THEMES[stored]
+        : undefined;
+    if (!migrated) return "system";
+    localStorage.setItem(STORAGE_KEY, migrated);
+    return migrated;
   } catch {
     return "system";
   }
@@ -41,14 +47,10 @@ function applyTheme(theme: Theme) {
   const resolved =
     theme === "system" ? (window.matchMedia(DARK_QUERY).matches ? "dark" : "light") : theme;
   const root = document.documentElement;
-  root.classList.remove("dark", "sepia", "soft-gray", "green", "warm-night", "black");
+  root.classList.remove("dark", "sepia");
 
   if (resolved === "dark") root.classList.add("dark");
   if (resolved === "sepia") root.classList.add("sepia");
-  if (resolved === "soft-gray") root.classList.add("soft-gray");
-  if (resolved === "green") root.classList.add("green");
-  if (resolved === "warm-night") root.classList.add("dark", "warm-night");
-  if (resolved === "black") root.classList.add("dark", "black");
 }
 
 export function useTheme(): [Theme, (theme: Theme) => void] {

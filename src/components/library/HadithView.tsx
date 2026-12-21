@@ -6,6 +6,7 @@ import { CircleAlert, Copy, MoreHorizontal, Share2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { BookmarkButton } from "@/components/library/BookmarkButton";
+import { usePlayer } from "@/components/library/AudioDock";
 import { ListenButton } from "@/components/library/HadithAudio";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,7 +18,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { fetchBengaliStructure, fetchBengaliTranslation } from "@/lib/bengali-translations";
 import { getBengaliBookTitle } from "@/lib/bengali-book-titles";
-import { formatBookTitle, formatChapterTitle } from "@/lib/display-titles";
+import {
+  cleanArabicBookTitle,
+  cleanNumberedTitle,
+  formatBookTitle,
+  formatChapterTitle,
+} from "@/lib/display-titles";
 import type { Book, Chapter, Collection, HadithFull } from "@/lib/library-api";
 import { useInterfaceText, useLanguage } from "@/lib/language";
 import { toArabicIndicDigits, toBengaliDigits } from "@/lib/normalize";
@@ -135,6 +141,7 @@ export function HadithView({ hadith, context, showExactSource = false }: Props) 
   const isBengali = contentLanguage === "bn";
   const t = useInterfaceText();
   const [readerSettings] = useReaderSettings();
+  const { track } = usePlayer();
   const bengali = useQuery({
     queryKey: ["bengali-hadith", hadith.hadith_number],
     queryFn: () => fetchBengaliTranslation(hadith.hadith_number),
@@ -211,207 +218,199 @@ export function HadithView({ hadith, context, showExactSource = false }: Props) 
       ? [arabic, selectedTranslation, extra].filter(Boolean).join("\n\n")
       : (full ?? [arabic, english, extra].filter(Boolean).join("\n\n"));
 
-  return (
-    <article className="rounded-lg border border-border bg-card shadow-sm web:flex web:flex-col web:rounded-none web:border-0 web:bg-transparent web:shadow-none">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-parchment px-4 py-3 sm:px-6 web:bg-transparent web:px-0 web:pb-2 web:font-sans">
-        <div className="flex items-baseline gap-3">
-          <span className="text-lg font-semibold tracking-tight text-primary">
-            {t.hadith} {isBengali ? toBengaliDigits(hadith.hadith_number) : hadith.hadith_number}
-          </span>
-          <span className="arabic-text text-xl! leading-none! text-muted-foreground">
-            {toArabicIndicDigits(hadith.hadith_number)}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2 web:gap-0.5">
-          <ListenButton number={hadith.hadith_number} className={quiet} />
-          <BookmarkButton
-            className={quiet}
-            number={hadith.hadith_number}
-            bookTitle={
-              context?.book
-                ? formatBookTitle(context.book.book_number, context.book.title_en)
-                : null
-            }
-            collectionTitle={context?.collection?.title_en ?? null}
-            chapterTitle={
-              context?.chapter
-                ? formatChapterTitle(context.chapter.chapter_number, context.chapter.title_en)
-                : null
-            }
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            className={quiet}
-            aria-label={isBengali ? "শেয়ার" : "Share"}
-            onClick={() => void shareHadith(hadith.hadith_number, isBengali)}
-          >
-            <Share2 />
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className={quiet}
-                aria-label={isBengali ? "আরও" : "More actions"}
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="font-sans">
-              <DropdownMenuItem onSelect={() => copy(arabic, t.arabic)}>
-                <Copy /> {t.arabic}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() =>
-                  copy(selectedTranslation, contentLanguage === "bn" ? t.bengali : t.english)
-                }
-              >
-                <Copy /> {contentLanguage === "bn" ? t.bengali : t.english}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => copy(whole, t.fullEntry)}>
-                <Copy /> {t.fullEntry}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => reportIssue(hadith.hadith_number, isBengali)}>
-                <CircleAlert /> {isBengali ? "ত্রুটি জানান" : "Report error"}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </header>
+  const current =
+    !!track && !track.chapter && track.n === hadith.hadith_number && track.lang === contentLanguage;
+  const digits = (n: number) => (isBengali ? toBengaliDigits(n) : String(n));
+  const book = context?.book ?? null;
+  const collection = context?.collection ?? null;
+  const chapter = context?.chapter ?? null;
+  const bookName = book
+    ? cleanNumberedTitle(
+        (isBengali ? getBengaliBookTitle(book.book_number) : null) ?? book.title_en,
+        "book",
+      )
+    : null;
+  const collectionName = cleanNumberedTitle(
+    (isBengali ? bengaliCollection?.title_bn : null) ?? collection?.title_en,
+    "chapter",
+  );
+  const chapterName = chapter
+    ? cleanNumberedTitle(
+        (isBengali ? bengaliChapter?.title_bn : null) ?? chapter.title_en,
+        "chapter",
+      )
+    : null;
+  const shown = (value: string | null | undefined) =>
+    value ? (isBengali ? toBengaliDigits(value) : value) : null;
 
-      {context ? (
-        <div className="border-b border-border px-4 py-3 text-sm text-muted-foreground sm:px-6 web:order-first web:mb-8 web:rounded-2xl web:border web:bg-card web:px-6 web:py-5 web:font-sans web:shadow-xs">
-          <BreadcrumbLine
-            label={isBengali ? "কিতাব" : "Book"}
-            ar={context.book?.title_ar}
-            en={
-              context.book
-                ? contentLanguage === "bn"
-                  ? toBengaliDigits(
-                      getBengaliBookTitle(context.book.book_number) ??
-                        formatBookTitle(context.book.book_number, context.book.title_en),
-                    )
-                  : formatBookTitle(context.book.book_number, context.book.title_en)
-                : null
-            }
-          />
-          <BreadcrumbLine
-            label={isBengali ? "সংগ্রহ" : "Collection"}
-            ar={context.collection?.title_ar}
-            en={
-              contentLanguage === "bn"
-                ? toBengaliDigits(
-                    bengaliCollection?.title_bn ?? context.collection?.title_en ?? "",
-                  ) || null
-                : context.collection?.title_en
-            }
-          />
-          <BreadcrumbLine
-            label={isBengali ? "অধ্যায়" : "Chapter"}
-            ar={context.chapter?.title_ar}
-            en={
-              contentLanguage === "bn"
-                ? toBengaliDigits(
-                    bengaliChapter?.title_bn ??
-                      (context.chapter
-                        ? formatChapterTitle(
-                            context.chapter.chapter_number,
-                            context.chapter.title_en,
-                          )
-                        : ""),
-                  ) || null
-                : context.chapter
-                  ? formatChapterTitle(context.chapter.chapter_number, context.chapter.title_en)
-                  : null
-            }
-          />
-        </div>
+  return (
+    <>
+      {book || collection || chapter ? (
+        <section className="pb-5 font-sans">
+          <MetaRow en={shown(bookName)} ar={cleanArabicBookTitle(book?.title_ar)} />
+          <MetaRow en={shown(collectionName)} ar={cleanArabicBookTitle(collection?.title_ar)} />
+          {chapter?.chapter_number != null ? (
+            <p className="mt-3 text-[13px] leading-none text-muted-foreground">
+              {isBengali ? "অধ্যায়" : "Chapter"} {digits(chapter.chapter_number)}
+            </p>
+          ) : null}
+          {chapterName ? (
+            <h2
+              lang={isBengali ? "bn" : undefined}
+              className="mt-2 font-serif text-[25px] leading-[1.15] font-medium tracking-[-0.012em] text-foreground"
+            >
+              {shown(chapterName)}
+            </h2>
+          ) : null}
+          {chapter?.title_ar ? (
+            <p lang="ar" className="arabic-text mt-1 text-[20px]! leading-[1.6]! text-ink-2">
+              {cleanArabicBookTitle(chapter.title_ar)}
+            </p>
+          ) : null}
+        </section>
       ) : null}
 
-      <div className="space-y-6 px-4 py-6 sm:px-6 web:px-0 web:pt-4 web:pb-10">
+      <article
+        className={`relative -mx-4 border-t border-rule px-4 pt-3.5 pb-8 sm:-mx-6 sm:px-6 ${current ? "bg-accent-wash" : ""}`}
+      >
+        {current ? (
+          <span aria-hidden className="absolute inset-y-0 start-0 w-[3px] bg-primary" />
+        ) : null}
+        <header className="flex flex-wrap items-center gap-x-2 font-sans">
+          <h1 className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="sr-only">{t.hadith} </span>
+            <span
+              className={`font-serif text-[34px] leading-none font-light tabular-nums ${current ? "text-primary" : "text-foreground"}`}
+            >
+              {digits(hadith.hadith_number)}
+            </span>
+            <span aria-hidden className="h-px min-w-4 flex-1 translate-y-[3px] bg-rule-strong" />
+            <span
+              aria-hidden
+              lang="ar"
+              className="translate-y-[3px] font-arabic text-[22px] leading-none text-ink-3"
+            >
+              {toArabicIndicDigits(hadith.hadith_number)}
+            </span>
+          </h1>
+          <div className="-me-2.5 ms-auto flex items-center">
+            <ListenButton number={hadith.hadith_number} className={quiet} />
+            <BookmarkButton
+              className={quiet}
+              number={hadith.hadith_number}
+              bookTitle={book ? formatBookTitle(book.book_number, book.title_en) : null}
+              collectionTitle={collection?.title_en ?? null}
+              chapterTitle={
+                chapter ? formatChapterTitle(chapter.chapter_number, chapter.title_en) : null
+              }
+            />
+            <Button
+              variant="ghost"
+              className={quiet}
+              aria-label={isBengali ? "শেয়ার" : "Share"}
+              onClick={() => void shareHadith(hadith.hadith_number, isBengali)}
+            >
+              <Share2 />
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className={quiet}
+                  aria-label={isBengali ? "আরও" : "More actions"}
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="font-sans">
+                <DropdownMenuItem onSelect={() => copy(arabic, t.arabic)}>
+                  <Copy /> {t.arabic}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() =>
+                    copy(selectedTranslation, contentLanguage === "bn" ? t.bengali : t.english)
+                  }
+                >
+                  <Copy /> {contentLanguage === "bn" ? t.bengali : t.english}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => copy(whole, t.fullEntry)}>
+                  <Copy /> {t.fullEntry}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => reportIssue(hadith.hadith_number, isBengali)}>
+                  <CircleAlert /> {isBengali ? "ত্রুটি জানান" : "Report error"}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+
         {arabic ? (
           <p
-            className="arabic-text text-foreground"
-            style={{ fontSize: `calc(1em * ${readerSettings.arabicScale})` }}
+            lang="ar"
+            className="arabic-text mt-2.5 text-foreground"
+            style={{ fontSize: `calc(1.375rem * ${readerSettings.arabicScale})` }}
           >
             <Spaced text={arabic} />
           </p>
         ) : null}
-        {arabic && (selectedTranslation || contentLanguage === "bn") ? (
-          <hr className="border-border" />
-        ) : null}
         {contentLanguage === "bn" ? (
           bengali.isLoading ? (
-            <p className="text-sm text-muted-foreground">{t.loading}</p>
+            <p className="mt-4 font-sans text-sm text-muted-foreground">{t.loading}</p>
           ) : displayedTranslation ? (
             <div
               lang="bn"
-              className="text-foreground leading-8"
-              style={{ fontSize: `calc(1em * ${readerSettings.translationScale})` }}
+              className="mt-4 leading-[1.8] whitespace-pre-wrap text-foreground"
+              style={{ fontSize: `calc(1.0625rem * ${readerSettings.translationScale})` }}
             >
               <Spaced text={displayedTranslation} />
             </div>
           ) : (
-            <div className="rounded-md border border-dashed border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+            <p className="mt-4 border-s-2 border-rule-strong ps-3 font-sans text-sm text-muted-foreground">
               {t.noBengaliTranslation}
-            </div>
+            </p>
           )
         ) : english ? (
           <div
-            className="english-text text-foreground"
-            style={{ fontSize: `calc(1em * ${readerSettings.translationScale})` }}
+            className="english-text mt-4 text-foreground"
+            style={{ fontSize: `calc(1.09375rem * ${readerSettings.translationScale})` }}
           >
             <Spaced text={english} />
           </div>
         ) : null}
         {extra ? (
-          <>
-            <hr className="border-border" />
-            <div
-              className="english-text text-foreground"
-              style={{ fontSize: `calc(1em * ${readerSettings.translationScale})` }}
-            >
-              {extra}
-            </div>
-          </>
+          <div
+            className="english-text mt-6 border-t border-rule pt-5 text-foreground"
+            style={{ fontSize: `calc(1.09375rem * ${readerSettings.translationScale})` }}
+          >
+            {extra}
+          </div>
         ) : null}
         {!arabic && !selectedTranslation && !english && !extra ? (
-          <p className="text-sm text-destructive">
+          <p className="mt-4 text-sm text-destructive">
             No content is stored for this hadith number yet.
           </p>
         ) : null}
-      </div>
-    </article>
+      </article>
+    </>
   );
 }
 
-// website: borderless Quran.com-style icon actions; the app keeps its outline buttons
 const quiet =
-  "web:rounded-full web:border-transparent web:bg-transparent web:px-2.5 web:text-muted-foreground web:shadow-none web:hover:bg-accent web:hover:text-foreground web:aria-pressed:text-primary";
+  "size-11 rounded-full border-transparent bg-transparent p-0 text-ink-2 shadow-none hover:bg-accent-wash hover:text-foreground focus-visible:ring-2 aria-pressed:text-primary [&_svg]:size-[21px]";
 
-function BreadcrumbLine({
-  label,
-  ar,
-  en,
-}: {
-  label: string;
-  ar?: string | null | undefined;
-  en?: string | null | undefined;
-}) {
-  if (!ar && !en) return null;
+/** Book or collection line: English (or Bangla) left, Arabic right, as in the mock's reader head. */
+function MetaRow({ en, ar }: { en: string | null | undefined; ar: string | null | undefined }) {
+  if (!en && !ar) return null;
   return (
-    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-0.5">
-      <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {label}
-      </span>
-      {en ? <span className="text-foreground">{en}</span> : null}
+    <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-[13px] leading-snug text-muted-foreground mt-1 first:mt-0">
+      {en ? <span>{en}</span> : null}
       {ar ? (
-        <span className="arabic-text text-base! leading-normal! text-foreground">{ar}</span>
+        <span lang="ar" dir="rtl" className="ms-auto font-arabic text-[15px] leading-normal">
+          {ar}
+        </span>
       ) : null}
-    </div>
+    </p>
   );
 }
 

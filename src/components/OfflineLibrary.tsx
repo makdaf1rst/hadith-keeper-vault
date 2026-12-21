@@ -1,4 +1,4 @@
-import { Download, Loader2, Pause, Trash2, X } from "lucide-react";
+import { Check, Download, Loader2, Pause, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -21,6 +21,8 @@ import {
   wasPrompted,
   type OfflinePlan,
 } from "@/lib/offline-library";
+
+const focusRing = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 type Sizes = { textMb: number; bnSearchMb: number; audioMb: number };
 
@@ -220,7 +222,7 @@ export function OfflineLibrarySettings() {
   if (supported === null) return null;
   if (!supported) {
     return (
-      <p className="px-4 py-3 text-sm text-muted-foreground">
+      <p className="border-b border-rule py-3 text-sm text-muted-foreground">
         {bn
           ? "এই ব্রাউজারে অফলাইন সংরক্ষণ সম্ভব নয়।"
           : "This browser can't save the library for offline use."}
@@ -229,24 +231,7 @@ export function OfflineLibrarySettings() {
   }
 
   const n = (value: number) => (bn ? toBengaliDigits(String(value)) : String(value));
-  const startButtons = (
-    <div className="flex flex-col gap-2">
-      {offlineChoices(contentLanguage, bn, sizes).map((c) => (
-        <Button
-          key={c.key}
-          variant="outline"
-          className="justify-between"
-          onClick={() => void startOfflineDownload(c.plan)}
-        >
-          <span className="flex items-center gap-2">
-            <Download />
-            {c.label}
-          </span>
-          <span className="font-normal text-muted-foreground">{c.size}</span>
-        </Button>
-      ))}
-    </div>
-  );
+  const quiet = `inline-flex min-h-11 items-center gap-1.5 rounded-md text-[14px] text-ink-2 transition-colors hover:text-foreground ${focusRing} [&_svg]:size-4`;
 
   let body;
   if (state.kind === "running") {
@@ -260,28 +245,40 @@ export function OfflineLibrarySettings() {
           : "Saving audio";
     const pct = state.total ? Math.floor((state.done / state.total) * 100) : 0;
     body = (
-      <div className="flex flex-col gap-3" aria-live="polite">
-        <div className="flex items-center gap-2 text-sm">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
-          {label}: {n(pct)}%
+      <div className="border-b border-rule py-3.5" aria-live="polite">
+        <div className="flex items-baseline justify-between gap-3 text-[15.5px]">
+          <span className="flex items-center gap-2">
+            <Loader2 className="size-4 animate-spin text-ink-3" aria-hidden />
+            {label}
+          </span>
+          <span className="font-serif text-[17px] text-foreground tabular-nums">{n(pct)}%</span>
         </div>
-        <progress className="h-1.5 w-full accent-primary" value={state.done} max={state.total} />
-        <p className="text-xs text-muted-foreground">
+        <div
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
+          aria-label={label}
+          className="mt-3 h-0.5 rounded-full bg-rule-strong"
+        >
+          <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-2.5 text-[13px] leading-snug text-muted-foreground">
           {bn
             ? "অ্যাপ খোলা রাখুন। বন্ধ করলে পরের বার যেখানে থেমেছিল সেখান থেকে চলবে।"
             : "Keep the app open. If you close it, it carries on from where it stopped next time."}
         </p>
-        <Button variant="ghost" size="sm" className="self-start" onClick={pauseOfflineDownload}>
-          <Pause /> {bn ? "বিরতি" : "Pause"}
-        </Button>
+        <button type="button" className={`${quiet} -mb-2`} onClick={pauseOfflineDownload}>
+          <Pause aria-hidden /> {bn ? "বিরতি" : "Pause"}
+        </button>
       </div>
     );
   } else if (plan) {
     const status =
       state.kind === "done"
         ? bn
-          ? `সংরক্ষিত: ${textName(plan.text, true)}${plan.audio ? ` ও ${audioName(plan.audio, true)}` : ""}। ইন্টারনেট ছাড়াও কাজ করবে।`
-          : `Saved: ${plan.text === "bn" ? "Bengali text" : "text"}${plan.audio ? ` and ${audioName(plan.audio, false)}` : ""}. Works without internet.`
+          ? `সংরক্ষিত: ${textName(plan.text, true)}${plan.audio ? ` ও ${audioName(plan.audio, true)}` : ""}`
+          : `Saved: ${plan.text === "bn" ? "Bengali text" : "text"}${plan.audio ? ` and ${audioName(plan.audio, false)}` : ""}`
         : state.kind === "error"
           ? state.message
           : state.kind === "paused"
@@ -292,20 +289,41 @@ export function OfflineLibrarySettings() {
               ? "সংরক্ষিত লাইব্রেরি পরীক্ষা করা হচ্ছে…"
               : "Checking the saved library…";
     body = (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm">{status}</p>
-        <div className="flex flex-wrap gap-2">
-          {state.kind !== "done" ? (
-            <Button size="sm" onClick={() => void startOfflineDownload(plan)}>
-              <Download /> {bn ? "চালিয়ে যান" : "Resume"}
-            </Button>
+      <div className="border-b border-rule py-3.5">
+        <p className="flex items-start gap-2.5 text-[15.5px] leading-snug text-foreground">
+          {state.kind === "done" ? (
+            <Check className="mt-0.5 size-[18px] shrink-0 text-primary" aria-hidden />
           ) : null}
-          <Button variant="ghost" size="sm" onClick={() => void removeOfflineText()}>
-            <Trash2 /> {bn ? "সংরক্ষিত লেখা মুছুন" : "Remove saved text"}
-          </Button>
+          <span>
+            {status}
+            {state.kind === "done" ? (
+              <span className="block text-[13px] text-muted-foreground">
+                {bn ? "ইন্টারনেট ছাড়াও কাজ করবে।" : "Works without internet."}
+              </span>
+            ) : null}
+          </span>
+        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-5 -mb-2">
+          {state.kind !== "done" ? (
+            <button
+              type="button"
+              className={`${quiet} font-semibold text-primary hover:text-primary`}
+              onClick={() => void startOfflineDownload(plan)}
+            >
+              <Download aria-hidden /> {bn ? "চালিয়ে যান" : "Resume"}
+            </button>
+          ) : null}
+          {/* rare and destructive: a quiet text action, not a button */}
+          <button
+            type="button"
+            className={`${quiet} text-muted-foreground hover:text-destructive`}
+            onClick={() => void removeOfflineText()}
+          >
+            <Trash2 aria-hidden /> {bn ? "সংরক্ষিত লেখা মুছুন" : "Remove saved text"}
+          </button>
         </div>
         {plan.audio ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-2 text-[13px] text-muted-foreground">
             {bn
               ? "সংরক্ষিত অডিও প্রতিটি কিতাবের পাতা থেকে মুছতে পারবেন।"
               : "Saved audio can be removed from each book's page."}
@@ -315,16 +333,34 @@ export function OfflineLibrarySettings() {
     );
   } else {
     body = (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">
+      <>
+        <p className="border-b border-rule py-3 text-[14px] leading-snug text-muted-foreground">
           {bn
             ? "পুরো লাইব্রেরি এই ডিভাইসে সংরক্ষণ করুন, যাতে ইন্টারনেট ছাড়াও পড়া, খোঁজা ও শোনা যায়।"
             : "Save the whole library on this device so you can read, search, and listen with no internet."}
         </p>
-        {startButtons}
-      </div>
+        <ul>
+          {offlineChoices(contentLanguage, bn, sizes).map((c) => (
+            <li key={c.key}>
+              <button
+                type="button"
+                onClick={() => void startOfflineDownload(c.plan)}
+                className={`flex min-h-[52px] w-full items-center gap-3 border-b border-rule py-2.5 pe-1 text-start transition-colors hover:bg-accent-wash ${focusRing}`}
+              >
+                <Download
+                  className="size-[18px] shrink-0 text-ink-3"
+                  strokeWidth={1.6}
+                  aria-hidden
+                />
+                <span className="flex-1 text-[15.5px] text-foreground">{c.label}</span>
+                <span className="text-[13px] text-muted-foreground tabular-nums">{c.size}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>
     );
   }
 
-  return <li className="px-4 py-4">{body}</li>;
+  return <div className="font-sans">{body}</div>;
 }
