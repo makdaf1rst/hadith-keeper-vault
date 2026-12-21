@@ -372,6 +372,38 @@ export type ReadingTarget =
       bookNumber?: number;
     };
 
+type AudioNeighbourTrack = { n: number; c?: string; b?: number };
+type AudioNeighbourFile = Record<string, { p?: AudioNeighbourTrack; n?: AudioNeighbourTrack }>;
+const audioNeighbourCache = new Map<number, Promise<AudioNeighbourFile>>();
+
+/**
+ * Finds an audio step from a compact build-time reading-order shard. A shard
+ * holds 50 hadith anchors, so playback never needs a complete book file.
+ */
+export async function fetchAudioNeighbour(
+  track: { n: number; chapter?: string; book?: number },
+  direction: 1 | -1,
+): Promise<{ n: number; chapter?: string; book?: number } | null> {
+  const chunkNumber = Math.floor((track.n - 1) / 50);
+  let shard = audioNeighbourCache.get(chunkNumber);
+  if (!shard) {
+    shard = fetchContent(`audio-neighbours/${chunkNumber}.json`) as Promise<AudioNeighbourFile>;
+    audioNeighbourCache.set(chunkNumber, shard);
+  }
+  const key = track.book
+    ? `b:${track.chapter}`
+    : track.chapter
+      ? `c:${track.chapter}`
+      : `h:${track.n}`;
+  const neighbour = (await shard)[key]?.[direction === 1 ? "n" : "p"];
+  if (!neighbour) return null;
+  return {
+    n: neighbour.n,
+    ...(neighbour.c ? { chapter: neighbour.c } : {}),
+    ...(neighbour.b ? { book: neighbour.b } : {}),
+  };
+}
+
 function isIntroductionChapter(chapter: Chapter, collections: Collection[]): boolean {
   if (chapter.chapter_number != null) return false;
   if (!/^chapter$/i.test((chapter.title_en ?? "").trim())) return false;
@@ -966,7 +998,10 @@ function titleMatches(title: string | null, term: string): boolean {
  * shared tag is how all three kinds are covered by a single query), keeping
  * heading hits separate from hadith text hits.
  */
-async function pagefindSearchHeadings(query: string): Promise<HeadingHit[]> {
+async function pagefindSearchHeadings(
+  query: string,
+  bookId?: string | null,
+): Promise<HeadingHit[]> {
   const raw = query.trim();
   const pagefind = await loadPagefind();
   if (!pagefind) return legacySearchHeadings(query);
@@ -979,7 +1014,7 @@ async function pagefindSearchHeadings(query: string): Promise<HeadingHit[]> {
   const term = normalized || raw;
 
   const { results } = await pagefind.search(term, {
-    filters: { kind: ["heading"] },
+    filters: { kind: ["heading"], ...(bookId ? { book: [bookId] } : {}) },
   });
 
   const hits: HeadingHit[] = [];
@@ -1009,9 +1044,9 @@ async function pagefindSearchHeadings(query: string): Promise<HeadingHit[]> {
   return hits;
 }
 
-export async function searchHeadings(query: string): Promise<HeadingHit[]> {
+export async function searchHeadings(query: string, bookId?: string | null): Promise<HeadingHit[]> {
   if (query.trim().length < 2) return [];
-  return pagefindSearchHeadings(query);
+  return pagefindSearchHeadings(query, bookId);
 }
 
 /**
